@@ -139,12 +139,28 @@ if isfield(network, 'reaction_NameForPlots')
   reaction_table = sbtab_table_add_column(reaction_table,'NameForPlots', network.reaction_NameForPlots);
 end
 
+% KEGG and BiGG reaction IDs; if the orientations of the model reactions relative to the database
+% reactions are known (fields reaction_KEGG_orientation, reaction_BIGG_orientation: +1, -1, NaN),
+% they are written in columns !ReactionIdentifiers:<DataCollection> (JSON strings
+% ["R01068","orientation-reversed"], plain IDs for orientation-equal; IDs with unknown orientation
+% are also written as plain IDs and are therefore read as orientation-equal)
+
 if isfield(network, 'reaction_KEGGID')
-  reaction_table = sbtab_table_add_column(reaction_table,'Identifiers:kegg.reaction', network.reaction_KEGGID);
+  if isfield(network, 'reaction_KEGG_orientation') && any(isfinite(network.reaction_KEGG_orientation))
+    reaction_table = sbtab_table_add_column(reaction_table,'ReactionIdentifiers:kegg.reaction', ...
+        sbtab_reaction_identifiers_format(column(network.reaction_KEGGID), column(network.reaction_KEGG_orientation)));
+  else
+    reaction_table = sbtab_table_add_column(reaction_table,'Identifiers:kegg.reaction', network.reaction_KEGGID);
+  end
 end
 
 if isfield(network, 'reaction_BIGGID')
-  reaction_table = sbtab_table_add_column(reaction_table,'Identifiers:bigg.reaction', network.reaction_BIGGID);
+  if isfield(network, 'reaction_BIGG_orientation') && any(isfinite(network.reaction_BIGG_orientation))
+    reaction_table = sbtab_table_add_column(reaction_table,'ReactionIdentifiers:bigg.reaction', ...
+        sbtab_reaction_identifiers_format(column(network.reaction_BIGGID), column(network.reaction_BIGG_orientation)));
+  else
+    reaction_table = sbtab_table_add_column(reaction_table,'Identifiers:bigg.reaction', network.reaction_BIGGID);
+  end
 end
 
 if isfield(network, 'reversible')
@@ -236,7 +252,7 @@ if ~options.only_reaction_table
   end
 
   if isfield(network, 'metabolite_BIGGID')
-    compound_table = sbtab_table_add_column(compound_table,'Identifiers:bigg.compound',network.metabolite_BIGGID);
+    compound_table = sbtab_table_add_column(compound_table,'Identifiers:bigg.metabolite',network.metabolite_BIGGID);
   end
 
   if isfield(network, 'sbml_id_species')

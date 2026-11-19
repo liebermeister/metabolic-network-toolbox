@@ -14,7 +14,9 @@ function [data_table, report] = sbtab_orient_data_table(network, data_table, opt
 %   swap:     the quantity type is replaced (e.g. substrate catalytic rate constant -> product
 %             catalytic rate constant)
 %   none:     no change
-% Then, the reaction formulas in the converted rows are reversed, and the table attribute
+% Then, the reaction formulas in the converted rows are reversed, the reaction orientations in
+% annotation columns (!Reaction:Identifiers:<DataCollection>, !Reaction:MiriamAnnotation) are
+% flipped (orientation-equal <-> orientation-reversed), and the table attribute
 % ReactionOrientation is set to options.model_orientation (if all rows referring to model reactions
 % have a known orientation).
 %
@@ -127,6 +129,19 @@ for formula_column = {'ReactionFormula', 'ReactionFormula:Identifiers:kegg.compo
     end
     data_table = sbtab_table_set_column(data_table, formula_column{1}, f);
   end
+end
+
+% reaction annotations in the converted rows refer to the model orientation now: orientations in
+% reaction identifier columns (R00771 = orientation-equal, ["R01068","orientation-reversed"]) and
+% in Miriam annotations are flipped
+
+for annotation_column = annotation_columns(data_table)
+  entries = sbtab_table_get_column(data_table, annotation_column{1}, 0, 0);
+  is_miriam = ismember(annotation_column{1}, {'Reaction:MiriamAnnotation', 'ReactionMiriamAnnotation'});
+  for it = column(ind_reverse)'
+    entries{it} = flip_orientations(entries{it}, is_miriam);
+  end
+  data_table = sbtab_table_set_column(data_table, annotation_column{1}, entries);
 end
 
 % rows with unknown orientation (orientation-dependent quantities only)
@@ -259,4 +274,41 @@ if isempty(f), return; end
 [tok, sep] = regexp(f, '\s*(<=>|<->|->|=)\s*', 'split', 'match');
 if length(tok) == 2
   f = [strtrim(tok{2}) ' <=> ' strtrim(tok{1})];
+end
+
+
+% ------------------------------------------------------------------
+
+function names = annotation_columns(data_table)
+
+% reaction annotation columns with reaction orientations
+all_names = [column(data_table.column.column_names); column(data_table.uncontrolled.headers)];
+all_names = all_names(cellfun(@ischar, all_names));
+all_names = regexprep(all_names, '^!', '');
+is_annotation = ~cellfun(@isempty, regexp(all_names, '^(Reaction:Identifiers:|ReactionIdentifiers:)', 'once')) | ...
+                ismember(all_names, {'Reaction:MiriamAnnotation', 'ReactionMiriamAnnotation'});
+names = column(unique(all_names(is_annotation)))';
+
+
+% ------------------------------------------------------------------
+
+function s = flip_orientations(s, is_miriam)
+
+% flip the orientations in an entry of a reaction annotation column (written in the default form:
+% plain IDs and Miriam annotations without orientation for orientation-equal); malformed
+% entries are left unchanged
+
+if ~ischar(s) || isempty(strtrim(s)) || strcmpi(strtrim(s), 'nan'), return; end
+flip = struct('orientation_equal', 'orientation-reversed', 'orientation_reversed', 'orientation-equal');
+if is_miriam
+  [a, ok] = sbtab_miriam_annotation_parse(s, 1);
+  if ~ok || isempty(a), return; end
+  for it = 1:size(a, 1)
+    a{it, 3} = flip.(strrep(a{it, 3}, '-', '_'));
+  end
+  s = sbtab_miriam_annotation_format(a);
+else
+  [id, o, ok] = sbtab_reaction_identifiers_parse(s);
+  if ~ok || isempty(id), return; end
+  s = sbtab_reaction_identifiers_format(id, flip.(strrep(o, '-', '_')));
 end

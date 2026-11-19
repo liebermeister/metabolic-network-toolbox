@@ -179,9 +179,14 @@ if exist('compound_columns','var')
     compound_columns = rmfield(compound_columns,'Identifiers_kegg_compound');
   end
 
-  if isfield(compound_columns,'Identifiers_bigg_compound')
-    network.metabolite_BIGGID = compound_columns.Identifiers_bigg_compound(ll);
-    compound_columns = rmfield(compound_columns,'Identifiers_bigg_compound');
+  % BiGG metabolite IDs: column !Identifiers:bigg.metabolite (older files: !Identifiers:bigg.compound)
+  for bigg_field = {'Identifiers_bigg_metabolite', 'Identifiers_bigg_compound'}
+    if isfield(compound_columns, bigg_field{1})
+      if ~isfield(network, 'metabolite_BIGGID')
+        network.metabolite_BIGGID = compound_columns.(bigg_field{1})(ll);
+      end
+      compound_columns = rmfield(compound_columns, bigg_field{1});
+    end
   end
 
   if isfield(compound_columns,'Identifiers')
@@ -250,6 +255,22 @@ end
 if isfield(columns,'Identifiers_bigg_reaction')
   network.reaction_BIGGID = columns.Identifiers_bigg_reaction;
   columns = rmfield(columns,'Identifiers_bigg_reaction');
+end
+
+% reaction annotations with reaction orientation (SBtab 1.1 and 1.2): columns
+% !ReactionIdentifiers:kegg.reaction and !ReactionIdentifiers:bigg.reaction with entries
+% ["R01068","orientation-reversed"]; the orientations (model reaction relative to the database
+% reaction: +1 equal, -1 reversed, NaN unknown) are stored in network.reaction_KEGG_orientation
+% and network.reaction_BIGG_orientation
+
+if isfield(columns,'ReactionIdentifiers_kegg_reaction')
+  [network.reaction_KEGGID, ~, ~, network.reaction_KEGG_orientation] = sbtab_reaction_identifiers_parse(column(columns.ReactionIdentifiers_kegg_reaction));
+  columns = rmfield(columns,'ReactionIdentifiers_kegg_reaction');
+end
+
+if isfield(columns,'ReactionIdentifiers_bigg_reaction')
+  [network.reaction_BIGGID, ~, ~, network.reaction_BIGG_orientation] = sbtab_reaction_identifiers_parse(column(columns.ReactionIdentifiers_bigg_reaction));
+  columns = rmfield(columns,'ReactionIdentifiers_bigg_reaction');
 end
 
 if isfield(columns,'Identifiers')

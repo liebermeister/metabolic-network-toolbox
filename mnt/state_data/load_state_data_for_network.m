@@ -13,7 +13,8 @@ function [M, ids, states] = load_state_data_for_network(network, data_file, quan
 %   file_options.match_data_by          = 'ModelElementId'; % KeggId; 'BiggId'
 %   file_options.verbose                = 0;
 %
-% Metabolite data matched by 'BiggId': the BiGG ids of the data (column Compound:Identifiers:bigg.compound)
+% Metabolite data matched by 'BiggId': the BiGG ids of the data (column Compound:Identifiers:bigg.metabolite,
+% in older files Compound:Identifiers:bigg.compound)
 % are matched to network.metabolite_BIGGID by bigg_match_metabolite_ids, so compartments may be written
 % differently ('glc__D', 'glc__D_c', 'glc__D[c]'; '' and 'c' count as the same compartment). The mapping
 % is printed if file_options.verbose = 1 or if there are problems (data ids not found, ambiguous, or
@@ -51,7 +52,7 @@ switch quantity_type
     switch file_options.match_data_by
       case 'BiggId'
         element_IDs   = network.metabolite_BIGGID;
-        id_column     = '!Compound:Identifiers:bigg.compound';
+        id_column     = '!Compound:Identifiers:bigg.metabolite';   % (older files: bigg.compound)
       case 'KeggId'
         element_IDs   = network.metabolite_KEGGID;
         id_column     = '!Compound:Identifiers:kegg.compound';

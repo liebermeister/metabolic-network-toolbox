@@ -72,6 +72,9 @@ else
   if isfield(network,'reaction_NameForPlots'),   subnetwork.reaction_KEGGID   = network.reaction_NameForPlots(indr); end
   if isfield(network,'metabolite_KEGGID'), subnetwork.metabolite_KEGGID = network.metabolite_KEGGID(indm); end
   if isfield(network,'reaction_KEGGID'),   subnetwork.reaction_KEGGID   = network.reaction_KEGGID(indr); end
+  if isfield(network,'reaction_BIGGID'),   subnetwork.reaction_BIGGID   = network.reaction_BIGGID(indr); end
+  if isfield(network,'reaction_KEGG_orientation'), subnetwork.reaction_KEGG_orientation = network.reaction_KEGG_orientation(indr); end
+  if isfield(network,'reaction_BIGG_orientation'), subnetwork.reaction_BIGG_orientation = network.reaction_BIGG_orientation(indr); end
   if isfield(network,'EC'),                subnetwork.EC                = network.EC(indr); end
   if isfield(network,'formulae'),          subnetwork.formulae          = network.formulae(indr); end
   if isfield(network,'index'),             subnetwork.index             = network.index(indr); end

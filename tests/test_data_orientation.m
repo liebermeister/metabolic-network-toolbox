@@ -103,3 +103,91 @@ function test_formulas_of_network(testCase)
 [f, fk] = network_reaction_formulas(make_network);
 verifyEqual(testCase, f,  {'A <=> B'; 'B + C <=> D'});
 verifyEqual(testCase, fk, {'C1 <=> C2'; 'C2 + C3 <=> C4'});
+
+
+% ------------------------------------------------------------------
+% orientation from reaction identifier columns with orientation (SBtab 1.1 and 1.2):
+% data: !Reaction:Identifiers:kegg.reaction ["K1","orientation-reversed"]; model: network.reaction_KEGG_orientation
+
+function t = make_identifier_table(entries)
+
+t = sbtab_table_construct(struct('TableID', 'Data', 'TableType', 'Quantity'), ...
+      {'QuantityType', 'Reaction', 'Reaction:Identifiers:kegg.reaction', 'Value'}, ...
+      {repmat({'rate of reaction'}, length(entries), 1), {'R1'; 'R2'; 'R1'}, entries, {'2'; '3'; '4'}});
+
+
+function test_orientation_from_identifiers(testCase)
+
+network = make_network;
+network.reaction_KEGG_orientation = [1; -1];   % R2 is reversed relative to KEGG reaction K2
+t = make_identifier_table({'["K1","orientation-reversed"]'; '["K2","orientation-reversed"]'; 'K1'});
+[orientation, ind, method] = sbtab_reaction_orientation(network, t);
+verifyEqual(testCase, ind, [1; 2; 1]);
+verifyEqual(testCase, orientation(1:2), [-1; 1]);
+verifyEqual(testCase, orientation(3), 1);             % plain ID: orientation-equal
+verifyEqual(testCase, method, {'identifier-kegg'; 'identifier-kegg'; 'identifier-kegg'});
+% the database IDs must agree
+t = make_identifier_table({'["K9","orientation-reversed"]'; '["K2","orientation-equal"]'; ''});
+o = sbtab_reaction_orientation(network, t);
+verifyTrue(testCase, isnan(o(1)));
+% formulas have priority
+t = make_identifier_table({'["K1","orientation-reversed"]'; ''; ''});
+t = sbtab_table_set_column(t, 'ReactionFormula', {'A <=> B'; ''; ''});
+o = sbtab_reaction_orientation(network, t);
+verifyEqual(testCase, o(1), 1);
+
+
+function test_orientation_from_identifiers_without_model_orientations(testCase)
+
+network = make_network;                         % no field reaction_KEGG_orientation
+t = make_identifier_table({'["K1","orientation-reversed"]'; '["K2","orientation-equal"]'; ''});
+verifyTrue(testCase, all(isnan(sbtab_reaction_orientation(network, t))));
+o = sbtab_reaction_orientation(network, t, struct('model_database_orientation', 'orientation-equal'));
+verifyEqual(testCase, o(1:2), [-1; 1]);
+
+
+function test_matching_by_kegg_ids_with_orientation(testCase)
+
+network = make_network;
+network.reaction_KEGG_orientation = [1; 1];
+t = make_identifier_table({'["K2","orientation-reversed"]'; ''; ''});
+t = sbtab_table_set_column(t, 'Reaction', {'X'; 'Y'; 'Z'});
+[orientation, ind] = sbtab_reaction_orientation(network, t, struct('match_data_by', 'KeggId'));
+verifyEqual(testCase, [orientation(1), ind(1)], [-1, 2]);
+
+
+function test_conversion_flips_annotation_orientations(testCase)
+
+network = make_network;
+network.reaction_KEGG_orientation = [1; 1];
+t = make_identifier_table({'["K1","orientation-reversed"]'; '["K2","orientation-equal"]'; ''});
+t = sbtab_table_set_column(t, 'Reaction:MiriamAnnotation', ...
+      {'[["bqbiol:is","urn:miriam:kegg.reaction:K1","orientation-reversed"]]'; ''; ''});
+t2 = sbtab_orient_data_table(network, t);
+verifyEqual(testCase, sbtab_table_get_column(t2, 'Value', 1), [-2; 3; 4]);
+ids = sbtab_table_get_column(t2, 'Reaction:Identifiers:kegg.reaction');
+verifyEqual(testCase, ids(:), {'K1'; '["K2","orientation-equal"]'; ''});   % (row 2 is not converted)
+a = sbtab_table_get_column(t2, 'Reaction:MiriamAnnotation');
+verifyEqual(testCase, a{1}, '[["bqbiol:is","urn:miriam:kegg.reaction:K1"]]');
+% plain IDs (orientation-equal) become JSON strings with orientation-reversed
+network.reaction_KEGG_orientation = [-1; 1];   % R1 is reversed relative to KEGG reaction K1
+t = make_identifier_table({'K1'; ''; ''});
+t2 = sbtab_orient_data_table(network, t);
+verifyEqual(testCase, sbtab_table_get_column(t2, 'Value', 1), [-2; 3; 4]);
+ids = sbtab_table_get_column(t2, 'Reaction:Identifiers:kegg.reaction');
+verifyEqual(testCase, ids{1}, '["K1","orientation-reversed"]');
+
+
+function test_network_reaction_identifier_orientations(testCase)
+
+% network -> SBtab (column !ReactionIdentifiers:kegg.reaction) -> network
+n = make_network;
+network = network_construct(n.N, [1;1], [], n.metabolites, n.actions);
+network.reaction_KEGGID = {'K1'; 'K2'};
+network.reaction_KEGG_orientation = [1; -1];
+document = network_to_sbtab(network);
+entries = sbtab_table_get_column(document.tables.Reaction, 'ReactionIdentifiers:kegg.reaction');
+verifyEqual(testCase, entries(:), {'K1'; '["K2","orientation-reversed"]'});
+network2 = sbtab_to_network(document, struct('use_compound_table', 1, 'load_quantity_table', 0));
+verifyEqual(testCase, column(network2.reaction_KEGGID), {'K1'; 'K2'});
+verifyEqual(testCase, column(network2.reaction_KEGG_orientation), [1; -1]);

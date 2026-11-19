@@ -172,6 +172,11 @@ if length(data_file)
     [kinetic_data_sbtab, data_file] = sbtab_table_from_input(data_file, options.table_id, 'Quantity');
   end
   kinetic_data_table = sbtab_table_get_all_columns(kinetic_data_sbtab);
+  % reaction identifier columns may contain JSON strings ["R01068","orientation-reversed"]: use the IDs
+  % (to convert data to the reaction orientation of the model, see sbtab_orient_data_files)
+  if isfield(kinetic_data_table,'Reaction_Identifiers_kegg_reaction')
+    kinetic_data_table.Reaction_Identifiers_kegg_reaction = sbtab_reaction_identifiers_parse(kinetic_data_table.Reaction_Identifiers_kegg_reaction);
+  end
 
   ll = find(strcmp('forward catalytic rate constant',kinetic_data_table.QuantityType));
   kinetic_data_table.QuantityType(ll) = repmat({'substrate catalytic rate constant'},length(ll),1);

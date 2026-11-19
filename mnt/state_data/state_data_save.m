@@ -120,7 +120,7 @@ if length(metabolite_KEGGID)
 end
 
 if length(metabolite_BIGGID)
-  c_table = sbtab_table_add_column(c_table,'Compound:Identifiers:bigg.compound',metabolite_BIGGID,1);
+  c_table = sbtab_table_add_column(c_table,'Compound:Identifiers:bigg.metabolite',metabolite_BIGGID,1);
 end
 
 for it = 1:n_samples

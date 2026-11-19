@@ -46,7 +46,7 @@ end
 
 % add attribute line
 
-M = [[{sprintf('!!SBtab TableID=''%s'' TableType=''Quantity'' StandardConcentration=''%s''', table_id, standard_concentration_label)}, repmat({''},1,size(M,2)-1)]; M];
+M = [[{sprintf('!!SBtab TableID=''%s'' TableType=''Quantity'' StandardConcentration=''%s'' SBtabVersion=''1.1''', table_id, standard_concentration_label)}, repmat({''},1,size(M,2)-1)]; M];
 
 sbtab_table = sbtab_table_load([], M);
 

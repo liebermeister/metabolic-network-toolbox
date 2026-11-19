@@ -1,7 +1,9 @@
 % Conversion of data tables to the reaction orientation of a model
 %
 % Data tables (SBtab) can state the orientation of their reactions by reaction formulas (columns
-% !ReactionFormula and !ReactionFormula:Identifiers:kegg.compound) or by the table attribute
+% !ReactionFormula and !ReactionFormula:Identifiers:kegg.compound), by reaction annotations with
+% orientation (column !Reaction:Identifiers:kegg.reaction or bigg.reaction with entries like
+% ["R01068","orientation-reversed"], SBtab 1.1 and 1.2), or by the table attribute
 % ReactionOrientation. Before data are mapped to a model, the values are converted to the
 % reaction orientation of the model: fluxes and Gibbs free energies change their sign,
 % equilibrium constants are inverted, forward and reverse kcat values are exchanged, etc.
@@ -9,7 +11,7 @@
 %
 %   sbtab_orient_data_files                - Convert the data in SBtab files (saved in new files)
 %   sbtab_orient_data_table                - Convert one SBtab table
-%   sbtab_reaction_orientation             - Orientation of each table row (from formulas or the table attribute)
+%   sbtab_reaction_orientation             - Orientation of each table row (from formulas, reaction annotations, or the table attribute)
 %   network_reaction_formulas              - Reaction formulas of a network (model compound ids and KEGG ids)
 %   sbtab_add_reaction_orientation_columns - Add formulas and the attribute ReactionOrientation to the tables in a data file
 %
