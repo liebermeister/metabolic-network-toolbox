@@ -22,6 +22,16 @@ verifyEqual(testCase, m, {'atp'; 'pyr'; ''});
 verifyEqual(testCase, r, {'PYK'; ''});
 
 
+function test_mapping_file(testCase)
+
+% default mapping table: the sbtab-toolkit cache (shared with the Python tool), or the file in mnt/annotation
+[f, source] = bigg_kegg_mapping_file;
+verifyTrue(testCase, exist(f, 'file') > 0);
+verifyTrue(testCase, any(strcmp(source, {'cache', 'bundled'})));
+bundled = fullfile(fileparts(which('bigg_kegg_mapping_file')), 'bigg-kegg-mapping.tsv');
+verifyEqual(testCase, convert_bigg_to_kegg({'atp'}, {}, bundled), {'C00002'});
+
+
 function test_extra_mappings(testCase)
 
 filename = [tempname '.tsv'];

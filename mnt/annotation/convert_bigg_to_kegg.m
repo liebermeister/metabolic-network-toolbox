@@ -10,14 +10,14 @@ function [metabolite_kegg_ids, reaction_kegg_ids] = convert_bigg_to_kegg(metabol
 % reaction_bigg_ids    (optional) BiGG reaction ids
 % id_mapping_file      (optional) mapping table with the columns !Identifiers:bigg.reaction,
 %                      !Identifiers:bigg.metabolite, !Identifiers:kegg.reaction, !Identifiers:kegg.compound
-%                      (default: bigg-kegg-mapping.tsv in this folder)
+%                      (default: the sbtab-toolkit cache, or the file in this folder; see bigg_kegg_mapping_file)
 %
 % Ids without a match are returned as empty strings. The first matching row of the table is used (also if
 % its KEGG id is empty).
 
 if ~exist('reaction_bigg_ids', 'var'), reaction_bigg_ids = {}; end
 if ~exist('id_mapping_file', 'var') || isempty(id_mapping_file)
-  id_mapping_file = fullfile(fileparts(mfilename('fullpath')), 'bigg-kegg-mapping.tsv');
+  id_mapping_file = bigg_kegg_mapping_file;
 end
 
 M = bigg_kegg_mapping_load(id_mapping_file);

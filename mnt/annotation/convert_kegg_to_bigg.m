@@ -7,7 +7,7 @@ function [metabolite_bigg_ids, reaction_bigg_ids] = convert_kegg_to_bigg(metabol
 % metabolite_kegg_ids  KEGG compound ids (e.g. 'C00031')
 % reaction_kegg_ids    (optional) KEGG reaction ids (e.g. 'R00200')
 % options              struct with (optional) fields
-%   .id_mapping_file       mapping table (columns as in convert_bigg_to_kegg; default: bigg-kegg-mapping.tsv in this folder)
+%   .id_mapping_file       mapping table (columns as in convert_bigg_to_kegg; default: see bigg_kegg_mapping_file)
 %   .extra_mapping_files   cell array of SBtab files with additional mappings, e.g. for a specific model;
 %                          columns !Identifiers:kegg.compound and !Identifiers:bigg.metabolite (metabolites)
 %                          and/or !Identifiers:kegg.reaction and !Identifiers:bigg.reaction (reactions).
@@ -20,7 +20,7 @@ function [metabolite_bigg_ids, reaction_bigg_ids] = convert_kegg_to_bigg(metabol
 
 if ~exist('reaction_kegg_ids', 'var'), reaction_kegg_ids = {}; end
 if ~exist('options', 'var') || ~isstruct(options), options = struct; end
-options = join_struct(struct('id_mapping_file', fullfile(fileparts(mfilename('fullpath')), 'bigg-kegg-mapping.tsv'), ...
+options = join_struct(struct('id_mapping_file', bigg_kegg_mapping_file, ...
                              'extra_mapping_files', {{}}, 'metabolites_from_main_table', 1), options);
 if ischar(options.extra_mapping_files), options.extra_mapping_files = {options.extra_mapping_files}; end
 

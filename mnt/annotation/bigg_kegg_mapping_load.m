@@ -1,6 +1,6 @@
 function M = bigg_kegg_mapping_load(id_mapping_file)
 
-% BIGG_KEGG_MAPPING_LOAD Load a BiGG-KEGG mapping table (e.g. bigg-kegg-mapping.tsv in this folder)
+% BIGG_KEGG_MAPPING_LOAD Load a BiGG-KEGG mapping table (default: see bigg_kegg_mapping_file)
 %
 % M = bigg_kegg_mapping_load(id_mapping_file)
 %
@@ -9,7 +9,7 @@ function M = bigg_kegg_mapping_load(id_mapping_file)
 % Output: struct with the column cell arrays bigg_reaction, bigg_metabolite, kegg_reaction, kegg_compound
 
 if ~exist('id_mapping_file', 'var') || isempty(id_mapping_file)
-  id_mapping_file = fullfile(fileparts(mfilename('fullpath')), 'bigg-kegg-mapping.tsv');
+  id_mapping_file = bigg_kegg_mapping_file;
 end
 
 T = load_any_table(id_mapping_file);
