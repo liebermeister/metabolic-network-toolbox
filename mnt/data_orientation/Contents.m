@@ -12,6 +12,8 @@
 %   sbtab_orient_data_files                - Convert the data in SBtab files (saved in new files)
 %   sbtab_orient_data_table                - Convert one SBtab table
 %   sbtab_reaction_orientation             - Orientation of each table row (from formulas, reaction annotations, or the table attribute)
+%   mnt_reaction_kegg_orientation          - Orientation of the model reactions relative to their KEGG reactions (from formulas and KEGG equations)
+%   kegg_reaction_equations.tsv            - KEGG reaction equations (copy of the SBtab toolkit cache; the cache itself is read as well)
 %   network_reaction_formulas              - Reaction formulas of a network (model compound ids and KEGG ids)
 %   sbtab_add_reaction_orientation_columns - Add formulas and the attribute ReactionOrientation to the tables in a data file
 %

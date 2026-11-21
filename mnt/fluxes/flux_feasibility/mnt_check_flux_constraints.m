@@ -3,6 +3,8 @@ function isFeasible = mnt_check_flux_constraints(v,N,ind_ext,constraints,verbose
 % isFeasible = mnt_check_flux_constraints(v,N,ind_ext,constraints,verbose,epsilon_stationary,C)
 %
 % Check whether flux distribution v satisfies constraints
+%
+% See also: mnt_check_stationarity, mnt_check_model_consistency
 
 eval(default('verbose','0','epsilon_stationary','10^-6','C','nan'));
 
@@ -38,7 +40,8 @@ for it = 1:size(v,2)
 
   violate_thermo     = 1 - eba_feasible(v(:,it),N,C,constraints.ind_ignore,'loose');
 
-  violate_stationary = sum(abs(N_int * v(:,it))> epsilon_stationary);
+  [~, ~, ind_violated] = mnt_check_stationarity(N, setdiff(1:nm,ind_ext), v(:,it), 0, epsilon_stationary);
+  violate_stationary = sum(ind_violated);
 
   isFeasible(it) = (violate_bounds + violate_ext_sign + violate_thermo + violate_stationary) ==0;
 

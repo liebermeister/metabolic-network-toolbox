@@ -248,7 +248,11 @@ if isfield(columns,'SBML__reaction__ID')
 end
 
 if isfield(columns,'Identifiers_kegg_reaction')
-  network.reaction_KEGGID = columns.Identifiers_kegg_reaction;
+  % old column !Identifiers:kegg.reaction (no stated orientation; JSON entries are accepted as well)
+  kegg_entries = column(columns.Identifiers_kegg_reaction);
+  if iscell(kegg_entries), kegg_entries(~cellfun(@ischar, kegg_entries)) = {''}; else, kegg_entries = repmat({''}, size(kegg_entries)); end
+  [network.reaction_KEGGID, ~, ~, kegg_orientation] = sbtab_reaction_identifiers_parse(kegg_entries);
+  if any(kegg_orientation == -1), network.reaction_KEGG_orientation = kegg_orientation; end
   columns = rmfield(columns,'Identifiers_kegg_reaction');
 end
 

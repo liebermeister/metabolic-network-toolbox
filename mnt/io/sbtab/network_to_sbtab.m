@@ -145,6 +145,13 @@ end
 % ["R01068","orientation-reversed"], plain IDs for orientation-equal; IDs with unknown orientation
 % are also written as plain IDs and are therefore read as orientation-equal)
 
+if isfield(network, 'reaction_KEGGID') && ~isfield(network, 'reaction_KEGG_orientation') && isfield(network, 'N')
+  % orientations relative to KEGG not stated: computed from the reaction formulas and the KEGG
+  % equations (mnt_reaction_kegg_orientation; reactions without a decision: unknown, written as
+  % plain IDs)
+  network.reaction_KEGG_orientation = mnt_reaction_kegg_orientation(network, struct('use_annotation', 0));
+end
+
 if isfield(network, 'reaction_KEGGID')
   if isfield(network, 'reaction_KEGG_orientation') && any(isfinite(network.reaction_KEGG_orientation))
     reaction_table = sbtab_table_add_column(reaction_table,'ReactionIdentifiers:kegg.reaction', ...

@@ -191,3 +191,64 @@ verifyEqual(testCase, entries(:), {'K1'; '["K2","orientation-reversed"]'});
 network2 = sbtab_to_network(document, struct('use_compound_table', 1, 'load_quantity_table', 0));
 verifyEqual(testCase, column(network2.reaction_KEGGID), {'K1'; 'K2'});
 verifyEqual(testCase, column(network2.reaction_KEGG_orientation), [1; -1]);
+
+
+% ------------------------------------------------------------------
+% orientation of model reactions relative to KEGG, from formulas and KEGG equations
+% (mnt_reaction_kegg_orientation; KEGG R01015: C00118 <=> C00111, R01512: C00002 + C00197 <=> C00008 + C00236)
+
+function network = make_tim_pgk_network()
+
+% TIM written as DHAP -> GAP (reversed relative to KEGG R01015), with a plain KEGG ID;
+% PGK written as in the E. coli CCM model: ADP + BPG -> ATP + 3PG (reversed relative to R01512)
+network.actions     = {'TIM'; 'PGK'};
+network.metabolites = {'DHAP'; 'GAP'; 'ADP'; 'BPG'; 'ATP'; 'PG3'};
+network.metabolite_KEGGID = {'C00111'; 'C00118'; 'C00008'; 'C00236'; 'C00002'; 'C00197'};
+network.reaction_KEGGID   = {'R01015'; 'R01512'};
+network.N = [-1 0; 1 0; 0 -1; 0 -1; 0 1; 0 1];
+
+
+function f = equation_file()
+
+f = [tempname '.tsv'];
+fid = fopen(f, 'w');
+fprintf(fid, '!!SBtab TableID=''KeggReactionEquations'' TableType=''Reaction''\n!ID\t!Equation\nR01015\tC00118 <=> C00111\nR01512\tC00002 + C00197 <=> C00008 + C00236\n');
+fclose(fid);
+
+
+function test_kegg_orientation_from_formulas(testCase)
+
+network = make_tim_pgk_network;
+f = equation_file;
+[o, method, info] = mnt_reaction_kegg_orientation(network, struct('kegg_equation_file', f));
+verifyEqual(testCase, o, [-1; -1]);
+verifyEqual(testCase, method, {'formula'; 'formula'});
+verifyEqual(testCase, info.conflicts, [1; 2]);               % plain IDs claim orientation-equal
+% stated orientations that agree with the formulas: no conflicts
+network.reaction_KEGG_orientation = [-1; -1];
+[~, ~, info] = mnt_reaction_kegg_orientation(network, struct('kegg_equation_file', f));
+verifyEmpty(testCase, info.conflicts);
+% without KEGG compound IDs: the stated orientation is used
+network = rmfield(network, 'metabolite_KEGGID');
+network.reaction_KEGG_orientation = [1; -1];
+[o, method] = mnt_reaction_kegg_orientation(network, struct('kegg_equation_file', f));
+verifyEqual(testCase, o, [1; -1]);
+verifyEqual(testCase, method, {'annotation'; 'annotation'});
+delete(f);
+
+
+function test_kinetic_data_orient_by_kegg_ids(testCase)
+
+% BRENDA-like data: kcat labels refer to the orientation of the KEGG reaction (plain IDs)
+network = make_tim_pgk_network;
+t = sbtab_table_construct(struct('TableID', 'Kinetic', 'TableType', 'Quantity'), ...
+      {'QuantityType', 'Reaction:Identifiers:kegg.reaction', 'Compound:Identifiers:kegg.compound', 'Value'}, ...
+      {{'substrate catalytic rate constant'; 'product catalytic rate constant'; 'substrate catalytic rate constant'; 'Michaelis constant'; 'equilibrium constant'}, ...
+       {'R01015'; 'R01015'; '["R01015","orientation-reversed"]'; 'R01015'; 'R01512'}, ...
+       {'C00118'; 'C00111'; 'C00111'; 'C00118'; ''}, {'1000'; '20'; '30'; '0.5'; '4'}});
+t2 = kinetic_data_orient_by_kegg_ids(network, t);
+q = sbtab_table_get_column(t2, 'QuantityType');
+verifyEqual(testCase, q(:), {'product catalytic rate constant'; 'substrate catalytic rate constant'; ...
+                             'substrate catalytic rate constant'; 'Michaelis constant'; 'equilibrium constant'});
+v = sbtab_table_get_column(t2, 'Value', 1);
+verifyEqual(testCase, v(4:5), [0.5; 0.25], 'AbsTol', 1e-12);   % KM unchanged, Keq inverted

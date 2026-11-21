@@ -12,7 +12,8 @@
 %   lower_ln, upper_ln bounds of the logarithm
 %
 % Functions:
-%   kinetic_data_load         read data from an SBtab file
+%   kinetic_data_load         read data from an SBtab file (data matched by KEGG reaction IDs are converted to the model orientation)
+%   kinetic_data_orient_by_kegg_ids  convert a data table to the reaction orientation of the model (used by kinetic_data_load)
 %   kinetic_data_save         save data to an SBtab file
 %   kinetic_data_to_sbtab     convert data into an SBtab table object
 %   kinetic_data_print        display data

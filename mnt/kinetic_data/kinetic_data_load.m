@@ -32,6 +32,22 @@ function kinetic_data = kinetic_data_load(data_quantities, parameter_prior, netw
 %                    after their conversion to 1 mM, against the prior bounds converted from the
 %                    standard concentration of the prior table to 1 mM (reaction by reaction)
 %   options.table_id (optional, table ID if the input file contains several tables)
+%   options.orient_reactions (default 1)
+%                    convert data matched by KEGG reaction IDs to the orientation of the model
+%                    reactions (0: no conversion, as before 2026-11-21; only to reproduce old results)
+%
+% Reaction orientations (SBtab 1.1 and 1.2): if data are matched to the model by KEGG reaction IDs
+% (options.use_kegg_ids), the data refer to the orientation stated in their reaction identifiers
+% (column !Reaction:Identifiers:kegg.reaction: a plain ID such as R01015 means the orientation of
+% the KEGG reaction, ["R01015","orientation-reversed"] the reverse reaction). The orientation of
+% each model reaction relative to its KEGG reaction is computed from its formula and the KEGG
+% equation (mnt_reaction_kegg_orientation; if the formula does not decide: the stated orientation
+% in the model, plain IDs meaning orientation-equal). If the two orientations differ, the data item
+% is converted (sbtab_orient_data_table, table quantity_orientation_dependence.tsv): forward and
+% reverse catalytic rate constants are exchanged, equilibrium constants inverted, Gibbs free
+% energies of reaction change their sign; Michaelis, activation and inhibition constants do not
+% change. Data matched by model reaction IDs (!Reaction, SBML IDs) refer to the model orientation
+% and are not converted.
 %
 % Standard concentration: a data table that contains equilibrium constants, standard chemical
 % potentials or standard Gibbs free energies of reaction must declare its standard concentration
@@ -61,6 +77,7 @@ eval(default('data_quantities', '[]', 'parameter_prior','[]', 'data_file', '[]',
 options_default = load_config_table(fullfile(fileparts(mfilename('fullpath')), 'data-mapping_Config.tsv'));
 
 options = join_struct(options_default,options);
+if ~isfield(options, 'orient_reactions') || isempty(options.orient_reactions), options.orient_reactions = 1; end
 
 verbose = options.verbose;
 
@@ -171,9 +188,13 @@ if length(data_file)
     %% otherwise the first table of type 'Quantity')
     [kinetic_data_sbtab, data_file] = sbtab_table_from_input(data_file, options.table_id, 'Quantity');
   end
+  % reaction orientations: data matched by KEGG reaction IDs are converted to the orientation of the
+  % model reactions (see kinetic_data_orient_by_kegg_ids below)
+  if options.orient_reactions && options.use_kegg_ids(1) && ~isempty(network)
+    kinetic_data_sbtab = kinetic_data_orient_by_kegg_ids(network, kinetic_data_sbtab, data_file, verbose);
+  end
   kinetic_data_table = sbtab_table_get_all_columns(kinetic_data_sbtab);
   % reaction identifier columns may contain JSON strings ["R01068","orientation-reversed"]: use the IDs
-  % (to convert data to the reaction orientation of the model, see sbtab_orient_data_files)
   if isfield(kinetic_data_table,'Reaction_Identifiers_kegg_reaction')
     kinetic_data_table.Reaction_Identifiers_kegg_reaction = sbtab_reaction_identifiers_parse(kinetic_data_table.Reaction_Identifiers_kegg_reaction);
   end

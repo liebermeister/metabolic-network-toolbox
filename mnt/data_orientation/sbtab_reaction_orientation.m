@@ -37,9 +37,13 @@ function [orientation, ind_reaction, method] = sbtab_reaction_orientation(networ
 %   3. the reaction orientations in the columns !Reaction:Identifiers:kegg.reaction and
 %      !Reaction:Identifiers:bigg.reaction (or !ReactionIdentifiers:..., in Reaction tables),
 %      (plain IDs: orientation-equal; e.g. ["R01068","orientation-reversed"]), combined with the orientation of the model
-%      reaction relative to the same database reaction (network.reaction_KEGG_orientation,
-%      network.reaction_BIGG_orientation, or options.model_database_orientation). The database
-%      IDs in the table and in the model must agree.
+%      reaction relative to the same database reaction. The database IDs in the table and in the
+%      model must agree. KEGG: the orientation of the model reaction is computed by
+%      mnt_reaction_kegg_orientation from the reaction formula and the KEGG equation (stated
+%      orientations, network.reaction_KEGG_orientation or options.model_database_orientation, are
+%      used only if the formula does not decide); BiGG: network.reaction_BIGG_orientation, or
+%      options.model_database_orientation. Not used for SBtab 1.0 tables (table attribute
+%      SBtabVersion), in which plain IDs do not state an orientation.
 %   4. the table attribute ReactionOrientation: if it equals options.model_orientation, all rows
 %      have the orientation of the model
 % Formulas are compared by the compounds that occur in both formulas (H+ and H2O are ignored):
@@ -65,10 +69,10 @@ switch options.match_data_by
     model_ids = network.actions;
   case 'KeggId',
     data_ids  = identifier_column(data_table, 'kegg.reaction');
-    model_ids = network.reaction_KEGGID;
+    model_ids = model_database_ids(network, 'reaction_KEGGID');
   case 'BiggId',
     data_ids  = identifier_column(data_table, 'bigg.reaction');
-    model_ids = network.reaction_BIGGID;
+    model_ids = model_database_ids(network, 'reaction_BIGGID');
   otherwise,
     error('Unknown option match_data_by: %s', options.match_data_by);
 end
@@ -78,10 +82,16 @@ if ~strcmp(options.match_data_by, 'ModelElementId')
   data_ids = sbtab_reaction_identifiers_parse(data_ids);   % IDs (also from JSON strings ["R01068","orientation-reversed"])
 end
 
+% a database ID may match several model reactions (e.g. isoenzymes, compartments): ind_reaction is
+% the first of them; the orientation is used only if it is the same for all of them
+matches = cell(n_rows, 1);
 for it = 1:n_rows
   if ~isempty(data_ids{it})
     ll = find(strcmp(data_ids{it}, model_ids));
-    if length(ll) == 1, ind_reaction(it) = ll; end
+    if length(ll) == 1 || (length(ll) > 1 && ~strcmp(options.match_data_by, 'ModelElementId'))
+      ind_reaction(it) = ll(1);
+      matches{it} = column(ll)';
+    end
   end
 end
 
@@ -99,6 +109,12 @@ end
 % orientations relative to database reactions (data table and model)
 databases = {'kegg', 'KEGG'; 'bigg', 'BIGG'};
 identifier_orientation = struct;
+% SBtab 1.0 tables: plain database IDs do not state an orientation (step 3 is skipped)
+table_version = nan;
+if isfield(data_table.attributes, 'SBtabVersion')
+  table_version = str2double(num2str(data_table.attributes.SBtabVersion));
+end
+if isfinite(table_version) && table_version < 1.1, databases = cell(0,2); end
 for d = 1:size(databases,1)
   db = databases{d,1};
   entries = identifier_column(data_table, [db '.reaction']);
@@ -106,15 +122,22 @@ for d = 1:size(databases,1)
   if isempty(entries) || ~isfield(network, model_id_field), continue; end
   [ids, ~, ~, data_sign] = sbtab_reaction_identifiers_parse(entries);
   model_field = ['reaction_' databases{d,2} '_orientation'];
-  if isfield(network, model_field)
+  stated = isfield(network, model_field) || strcmp(options.model_database_orientation, 'orientation-equal');
+  if strcmp(db, 'kegg')
+    % orientation of the model reactions relative to the KEGG reactions: from the reaction formulas
+    % (compared with the KEGG equations), otherwise from the stated orientations (plain IDs:
+    % orientation-equal) if they are given (see mnt_reaction_kegg_orientation)
+    model_sign = mnt_reaction_kegg_orientation(network, struct('use_annotation', stated));
+    if all(isnan(model_sign)), continue; end
+  elseif isfield(network, model_field)
     model_sign = column(network.(model_field));
-  elseif strcmp(options.model_database_orientation, 'orientation-equal')
+  elseif stated
     model_sign = ones(length(network.actions), 1);
   else
     continue
   end
   identifier_orientation.(db) = struct('ids', {ids}, 'data_sign', data_sign, ...
-                                       'model_ids', {column(network.(model_id_field))}, 'model_sign', model_sign);
+                                       'model_ids', {model_database_ids(network, model_id_field)}, 'model_sign', model_sign);
 end
 
 has_kegg = isfield(network, 'metabolite_KEGGID');
@@ -122,8 +145,11 @@ ignore_kegg = {'C00080', 'C00001', 'C18714'}; % H+, H2O
 ignore_ids  = {'H2O', 'h2o', 'H', 'h', 'Hplus', 'h2o[c]', 'h2o[e]', 'h[c]', 'h[e]'};
 
 for it = find(isfinite(ind_reaction))'
-  j = ind_reaction(it);
+ row_o = nan(1, length(matches{it})); row_method = repmat({''}, 1, length(matches{it}));
+ for jj = 1:length(matches{it})
+  j = matches{it}(jj);
   o = nan;
+  method{it} = '';
   if has_kegg && ~isempty(formula_kegg) && ~isempty(formula_kegg{it})
     o = compare_formula(formula_kegg{it}, network.N(:,j), network.metabolite_KEGGID, ignore_kegg);
     if isfinite(o), method{it} = 'formula-kegg'; end
@@ -145,7 +171,13 @@ for it = find(isfinite(ind_reaction))'
         && strcmp(table_orientation, options.model_orientation)
     o = 1; method{it} = 'table-attribute';
   end
-  orientation(it) = o;
+  row_o(jj) = o; row_method{jj} = method{it};
+ end
+ if all(isfinite(row_o)) && all(row_o == row_o(1))
+   orientation(it) = row_o(1); method{it} = row_method{1};
+ else
+   orientation(it) = nan; method{it} = '';
+ end
 end
 
 
@@ -180,6 +212,16 @@ for is = 1:2
 end
 
 if score > 0, o = 1; elseif score < 0, o = -1; end
+
+
+% ------------------------------------------------------------------
+
+function ids = model_database_ids(network, field)
+
+% database IDs of the model reactions (JSON strings ["R01068","orientation-reversed"] -> IDs)
+ids = column(network.(field));
+ids(~cellfun(@ischar, ids)) = {''};
+ids = column(sbtab_reaction_identifiers_parse(ids));
 
 
 % ------------------------------------------------------------------

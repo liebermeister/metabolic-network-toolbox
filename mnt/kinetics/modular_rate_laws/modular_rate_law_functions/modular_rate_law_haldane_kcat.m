@@ -2,11 +2,16 @@ function modular_rate_law_haldane_kcat(network,kinetics)
 
 % modular_rate_law_haldane_kcat(network,kinetics)
 %
-% Check consistency between the turnover rates and KV and Keq in modular rate laws
+% Check consistency between the turnover rates and KV and Keq in modular rate laws; for violations, the kcat
+% values required by KV, Keq and KM are displayed
+%
+% See also: mnt_check_haldane (elementary check), modular_rate_law_haldane, mnt_check_model_consistency
 
 eval(default('kinetics','network.kinetics'));
 
 % Double check consistency between kinetic constants
+
+if mnt_check_haldane(network.N, kinetics, 0.01), return; end
 
 [computed_Kcatf, computed_Kcatr] = modular_KV_Keq_to_kcat(network.N,kinetics,kinetics.KV,kinetics.Keq,kinetics.KM,kinetics.h);
 
