@@ -82,6 +82,8 @@ if isempty(table_id), return; end
 if ~any(strcmp(table_id, table_names))
   error('Table %s not found in the data file(s)', table_id);
 end
+% the data were oriented before (or orient_data = 0 was chosen): no second conversion (changed 2026-11-22)
+file_options.orient_data = 0;
 M = load_state_data_for_network(network, sbtab_document_get_table(document, table_id), quantity_type, file_options);
 x_mean = M.Mean;
 x_std  = M.Std;

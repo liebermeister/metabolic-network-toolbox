@@ -9,7 +9,27 @@ function [v_projected, ind_non_orthogonal, v_projected_std] = project_fluxes(N, 
 % pars.ext_sign:          vector of signs of external metabolite production (for constraints)
 %                         0 or nan means that no constraint is given
 % pars.method:            'simple', 'one_norm', 'lasso', 'euclidean', 'thermo_correct',
-% pars.prior_for unknown_fluxes: in method 'euclidean', use prior to keep unknown fluxes small
+% pars.prior_for_unknown_fluxes: (flag, default 1 since 2026-11-22, before 0) in method 'euclidean', use a weak
+%                         prior for unknown fluxes (normal, mean 0, std 100 times the mean std of the known fluxes);
+%                         without it, unknown fluxes are unpenalized and unbounded, the projection may be non-unique
+%                         (solver-dependent) or fail (unbounded problem)
+% pars.complete_missing_std: (flag, default 1 since 2026-11-22) known fluxes (finite v_mean) whose v_std is missing
+%                         (nan) or not positive get the std of guess_flux_std (as when v_std is not given at all);
+%                         before, such fluxes were treated as unknown (their values were ignored)
+% pars.unknown_flux_zero_tolerance: (default 1e-4, since 2026-11-22) unknown fluxes (no data) whose projected value
+%                         is below this fraction of max |v| (e.g. tiny values in free modes caused by the weak prior)
+%                         are set to zero, and the projection is repeated with these fluxes fixed at zero
+% pars.loopless:          (flag, default 1 since 2026-11-22) remove internal flux cycles (loops) from the result:
+%                         the fluxes of all reactions involving external metabolites (and fixed fluxes) are kept,
+%                         and the sum of absolute internal fluxes is minimized under the same flux signs
+%                         (CycleFreeFlux, Desouki et al. 2015); the result contains no thermodynamically infeasible loops
+% Driving forces (since 2026-11-22): fluxes never run against known driving forces. Known forces are given by
+% pars.dmu (reaction Gibbs free energies, vector, nan: unknown; sign(v) = -sign(dmu)) or are inferred from
+% pars.keq (equilibrium constants, nan: unknown) together with metabolite concentrations pars.c_data (nan: unknown)
+% and/or bounds pars.c_min, pars.c_max (all in the same concentration unit as keq): the driving force
+% theta = ln keq - N' * ln c is known in sign if it has the same sign for all concentrations within data/bounds
+% (unknown concentrations without bounds are unbounded). Inferred signs override contradicting v_sign entries
+% (warning); a contradicting v_fix is an error. For several flux vectors, c_data, c_min, c_max, dmu may be matrices.
 % pars.remove_eba_cycles: (flag) if set to 1, a matrix pars.C of eba-cycles has to be provided
 % pars.vmax               default inf
 % pars.dilution_flux      default []; if given, the balance equation for each internal metabolite
@@ -17,7 +37,10 @@ function [v_projected, ind_non_orthogonal, v_projected_std] = project_fluxes(N, 
 %                         a stationary flux will be impossible
 % option 'thermo_correct' requires par.network
 %
-% See also: fba, eba_feasible
+% All Matlab code that projects flux data to stationary fluxes should call this function (directly or through
+% thin wrappers such as mb_project_fluxes), so that the procedure is defined in one place.
+%
+% See also: fba, eba_feasible, guess_flux_std
 
 if sum(isfinite(v_mean))==0
   error('Flux vector does not contain any finite values');
@@ -35,7 +58,8 @@ else
   pars.ext_sign = nan * v_mean;
 end
 
-pars_default = struct('C', nan, 'dilution_flux',0, 'prior_for_unknown_fluxes',0);
+% changed 2026-11-22: prior_for_unknown_fluxes default 1 (before 0); new option complete_missing_std (default 1)
+pars_default = struct('C', nan, 'dilution_flux',0, 'prior_for_unknown_fluxes',1, 'complete_missing_std',1);
 pars = join_struct(pars_default,pars);
 
 ind_finite        = find(isfinite(v_mean));
@@ -44,24 +68,57 @@ if size(v_mean,2)>1
   for it = 1:size(v_mean,2)
     if length(v_std), vv1 = v_std(:,it); else vv1 = []; end
     if length(v_sign), vv2 = v_sign(:,it); else vv2 = []; end
-    [v_projected(:,it),~,v_projected_std(:,it)] = project_fluxes(N, ind_ext, v_mean(:,it), vv1, vv2, pars);
+    % changed 2026-11-22: v_fix is passed on (before, it was ignored for several flux vectors)
+    if isempty(v_fix), vv3 = []; elseif size(v_fix,2)>1, vv3 = v_fix(:,it); else vv3 = v_fix; end
+    pars_it = pars;
+    for fn = {'c_data','c_min','c_max','dmu','keq'}
+      if isfield(pars_it, fn{1}) && size(pars_it.(fn{1}),2) > 1, pars_it.(fn{1}) = pars_it.(fn{1})(:,it); end
+    end
+    [v_projected(:,it),~,v_projected_std(:,it)] = project_fluxes(N, ind_ext, v_mean(:,it), vv1, vv2, pars_it, vv3);
   end
   return
 end
 
-default_pars = struct('method','euclidean','ind_ignore',[],'remove_eba_cycles',0,'verbose',0,'vmax',inf);
+default_pars = struct('method','euclidean','ind_ignore',[],'remove_eba_cycles',0,'verbose',0,'vmax',inf, ...
+                      'loopless', 1, 'unknown_flux_zero_tolerance', 1e-4, ...
+                      'keq', [], 'c_data', [], 'c_min', [], 'c_max', [], 'dmu', []);
 pars         = join_struct(default_pars,pars);
 
 if isempty(v_std),  v_std  = guess_flux_std(v_mean); end
+if pars.complete_missing_std
+  ind_no_std = find(isfinite(v_mean) & ~(v_std > 0));
+  if length(ind_no_std)
+    v_std_guess = guess_flux_std(v_mean);
+    v_std(ind_no_std) = v_std_guess(ind_no_std);
+  end
+end
 if isempty(v_sign), v_sign = nan * v_mean; end
 if isempty(v_fix),  v_fix  = nan * v_mean; end
+
+% flux signs required by known driving forces (added 2026-11-22)
+external_flag          = zeros(size(N,1),1);
+external_flag(ind_ext) = 1;
+df_sign = project_fluxes_driving_force_signs(N, pars);
+ind_df  = find(df_sign ~= 0);
+ind_conflict_fix = ind_df(isfinite(v_fix(ind_df)) & v_fix(ind_df) .* df_sign(ind_df) < 0);
+if length(ind_conflict_fix)
+  error(sprintf('project_fluxes: fixed fluxes run against known driving forces (reactions %s)', num2str(ind_conflict_fix')));
+end
+ind_conflict = ind_df(isfinite(v_sign(ind_df)) & v_sign(ind_df) ~= 0 & v_sign(ind_df) ~= df_sign(ind_df));
+if length(ind_conflict)
+  warning(sprintf('project_fluxes: flux signs of reactions %s contradict known driving forces; the driving forces are used', num2str(ind_conflict')));
+end
+ind_set = ind_df(~(isfinite(v_sign(ind_df)) & v_sign(ind_df) == 0));   % a required zero flux stays zero
+v_sign(ind_set) = df_sign(ind_set);
 
 % make sure that reference fluxes respect zero flux and sign constraints
 
 v_mean(v_sign == 0 )           = 0;
 v_fix( v_sign == 0 )           = 0;
-v_std( find(v_mean.*v_sign)<0) = nan;
-v_mean(find(v_mean.*v_sign)<0) = nan;
+% changed 2026-11-22: data with the wrong sign are treated as unknown (before, the condition
+% find(v_mean.*v_sign)<0 was never true, so these data were used)
+v_std( v_mean.*v_sign<0) = nan;
+v_mean(v_mean.*v_sign<0) = nan;
 
 external          = zeros(size(N,1),1);
 external(ind_ext) = 1;
@@ -174,6 +231,30 @@ switch pars.method
     P = Kernel_of_Aeq * Kernel_of_Aeq'; % Projector on Kern(Aeq);
     v_projected_std = 1./sqrt(diag(P'*M*P));
 
+    % negligible unknown fluxes -> zero, then repeat the projection, until no new negligible fluxes appear
+    % (added 2026-11-22; fixing some fluxes at zero can make others negligible). The fluxes are set to zero by
+    % their bounds (lb = ub = 0); if the solver fails in a repeat, the last solution is kept (warning).
+    if pars.unknown_flux_zero_tolerance > 0
+      ind_unknown = ind_isnan(~isfinite(v_fix(ind_isnan)));
+      for it_repeat = 1:length(ind_unknown)
+        ind_small = ind_unknown(v_projected(ind_unknown) ~= 0 & ...
+                    abs(v_projected(ind_unknown)) < pars.unknown_flux_zero_tolerance * max(abs(v_projected)));
+        if isempty(ind_small), break; end
+        if pars.verbose, display(sprintf('  Setting %d negligible unknown fluxes to zero and repeating the projection', length(ind_small))); end
+        lb2 = lb; ub2 = ub; lb2(ind_small) = 0; ub2(ind_small) = 0;
+        try
+          [v_new,dum,exitflag2] = qp_solve(M,m,A,b,Aeq,beq,lb2,ub2,[],opt);
+        catch err
+          exitflag2 = -100;
+        end
+        if exitflag2 <= 0
+          warning('project_fluxes: repeated projection with negligible unknown fluxes set to zero failed; the previous solution is kept');
+          break
+        end
+        v_projected = v_new; lb = lb2; ub = ub2;
+      end
+    end
+
   case 'thermo_correct'
 
     if pars.verbose, display('Thermodynamically correct projection');end
@@ -188,6 +269,12 @@ switch pars.method
 end
 
 v_projected(abs(v_projected)/max(abs(v_projected))<10^-8) = 0;
+
+% remove internal loops (added 2026-11-22)
+if pars.loopless
+  v_projected = project_fluxes_loopless(N, external_flag, v_projected, v_fix, pars.dilution_flux, pars.verbose);
+  v_projected(abs(v_projected)/max(abs(v_projected))<10^-8) = 0;
+end
 
 if pars.remove_eba_cycles
   [feasible,pars.C,ind_non_orthogonal] = eba_feasible(v_projected,N,pars.C,[],'loose');
@@ -204,4 +291,85 @@ if norm(v_projected(ind_finite)-v_mean(ind_finite)) / norm(v_mean(ind_finite)) >
   %%  [v_mean(ind_finite) v_projected(ind_finite)]
   %figure(1000); plot(v_mean(ind_finite),v_projected(ind_finite),'.');
   %xlabel('Given flux'); ylabel('Projected flux'); title('Flux change in project\_fluxes.m')
+end
+
+
+% -------------------------------------------------------------------------------------------
+
+function df_sign = project_fluxes_driving_force_signs(N, pars)
+
+% signs of known driving forces (+1 forward, -1 backward, 0 unknown) from pars.dmu, or from pars.keq with
+% concentration data (pars.c_data) and bounds (pars.c_min, pars.c_max)
+
+[nm, nr] = size(N);
+df_sign  = zeros(nr,1);
+if length(pars.dmu)
+  dmu = pars.dmu(:);
+  ind = find(isfinite(dmu) & dmu ~= 0);
+  df_sign(ind) = -sign(dmu(ind));
+end
+if length(pars.keq)
+  x_min = -inf(nm,1); x_max = inf(nm,1);
+  if length(pars.c_min), x_min = max(x_min, log(pars.c_min(:))); end
+  if length(pars.c_max), x_max = min(x_max, log(pars.c_max(:))); end
+  if length(pars.c_data)
+    ind = find(isfinite(pars.c_data(:)) & pars.c_data(:) > 0);
+    x_min(ind) = log(pars.c_data(ind)); x_max(ind) = log(pars.c_data(ind));
+  end
+  x_min(~isfinite(x_min)) = -1e10; x_max(~isfinite(x_max)) = 1e10;   % avoid 0 * inf
+  Np = full(max(N,0)); Nn = full(min(N,0));
+  lnkeq     = log(pars.keq(:));
+  theta_min = lnkeq - (Np' * x_max + Nn' * x_min);
+  theta_max = lnkeq - (Np' * x_min + Nn' * x_max);
+  ind_f = find(isfinite(lnkeq) & theta_min > 0 & theta_min < 1e9);
+  ind_b = find(isfinite(lnkeq) & theta_max < 0 & theta_max > -1e9);
+  df_sign(ind_f) = 1;
+  df_sign(ind_b) = -1;
+end
+
+
+% -------------------------------------------------------------------------------------------
+
+function v = project_fluxes_loopless(N, external, v, v_fix, dilution_flux, verbose)
+
+% remove internal loops (CycleFreeFlux, Desouki et al. 2015): keep the fluxes of reactions involving external
+% metabolites and fixed fluxes, keep flux signs (|v_i| may only decrease), minimize sum |v_i|
+
+ind_bound = find(any(N(external==1,:) ~= 0, 1));
+lb = min(0, v); ub = max(0, v);
+lb(ind_bound) = v(ind_bound); ub(ind_bound) = v(ind_bound);
+ind_fix = find(isfinite(v_fix));
+lb(ind_fix) = v(ind_fix); ub(ind_fix) = v(ind_fix);
+Nint = full(N(external==0,:));
+beq  = Nint * v;     % stationarity as in the projected fluxes (zero, or dilution fluxes)
+% reduced problem: only free fluxes (lb < ub); fixed fluxes are substituted, rows without free fluxes are dropped
+% (changed 2026-11-22: quadprog failed in postsolve when variables or constraints were trivial)
+ind_free = find(ub - lb > 1e-12 * max(abs(v)));
+if isempty(ind_free), return; end
+ind_fixed_all = setdiff(1:length(v), ind_free);
+A_free = Nint(:, ind_free);
+b_free = beq - Nint(:, ind_fixed_all) * v(ind_fixed_all);
+ind_rows = find(any(A_free ~= 0, 2));
+A_free = A_free(ind_rows,:); b_free = b_free(ind_rows);
+if size(A_free,1) > 0
+  % remove linearly dependent rows (they can also trouble the presolve)
+  [~, R, E] = qr(A_free', 0);
+  if min(size(R)) > 1, rk = sum(abs(diag(R)) > 1e-10 * abs(R(1,1))); else rk = double(any(R(:))); end
+  keep = sort(E(1:rk)); A_free = A_free(keep,:); b_free = b_free(keep);
+end
+% linear objective sum(sign(v) .* x) plus a tiny quadratic term (unique solution; a cycle conformal to x would
+% still lower the objective, so the optimum is loopless); solved with quadprog (as the euclidean projection)
+epsilon = 1e-6 / max(abs(v));
+opt  = optimset('Display','off','Algorithm','interior-point-convex');
+try
+  [x_new, ~, exitflag] = qp_solve(epsilon * eye(length(ind_free)), sign(v(ind_free)), [], [], A_free, b_free, lb(ind_free), ub(ind_free), [], opt);
+catch err
+  exitflag = -100;
+end
+if exitflag > 0
+  v_new = v; v_new(ind_free) = x_new;
+  if verbose && norm(v_new - v) > 1e-8 * norm(v), display('  Internal loops removed from the projected fluxes'); end
+  v = v_new;
+else
+  warning('project_fluxes: removal of internal loops failed; fluxes are returned without this step');
 end

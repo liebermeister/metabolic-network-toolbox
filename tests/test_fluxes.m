@@ -99,3 +99,55 @@ catch
   feasible = 0;
 end
 assert(feasible == 0);
+
+%% project_fluxes (2026-11-22): known fluxes without std are used (std from guess_flux_std); unknown fluxes have a weak prior
+% example network: v1 + v2 = v3 = v4 + v5
+v_mean = [1; nan; 2; nan; nan];
+v_std  = [0.1; nan; nan; nan; nan];
+v = project_fluxes(N, find(network.external), v_mean, v_std, ones(5,1));
+assert(max(abs(N(internal,:) * v)) < 1e-6);
+assert(v(2) > 0.5);                          % flux v3 = 2 (no std) is used
+v0 = project_fluxes(N, find(network.external), v_mean, v_std, ones(5,1), struct('complete_missing_std', 0));
+assert(v0(2) < 0.5);                         % before 2026-11-22: v3 ignored, v2 kept small by the prior
+v1 = project_fluxes(N, find(network.external), v_mean, v_std, ones(5,1));
+assert(max(abs(v1 - v)) < 1e-8);             % unique result
+
+%% project_fluxes (2026-11-22): data with the wrong sign are ignored; v_fix is used for several flux vectors
+v = project_fluxes(N, find(network.external), [1; -0.5; 1; 0.5; 0.5], [], ones(5,1));
+assert(v(2) >= 0 && max(abs(N(internal,:) * v)) < 1e-6);
+V = project_fluxes(N, find(network.external), [1 2; 1 2; 2 4; 1 2; 1 2], [], ones(5,2), struct, [nan; nan; nan; 0.3; nan]);
+assert(max(abs(V(4,:) - 0.3)) < 1e-6);
+
+%% project_fluxes (2026-11-22): loopless (default) removes internal cycles, keeps exchange fluxes
+% A(ext) -R1-> B -R2-> C -R4-> D(ext), and R3: C -> B (loop R2/R3)
+Nl = [-1 0 0 0; 1 -1 1 0; 0 1 -1 -1; 0 0 0 1];
+vl = project_fluxes(Nl, [1 4], [1; 3; 2; 1], 0.1*ones(4,1), ones(4,1));
+assert(max(abs(vl - [1; 1; 0; 1])) < 1e-6);
+vl0 = project_fluxes(Nl, [1 4], [1; 3; 2; 1], 0.1*ones(4,1), ones(4,1), struct('loopless', 0));
+assert(vl0(3) > 1);                                           % loop kept without the option
+
+%% project_fluxes (2026-11-22): fluxes never run against known driving forces
+% example network: R2: S2 -> S3; data v2 = -0.5; Keq2 = 10 and c(S2) = c(S3) = 1 -> driving force forward
+vd = [1; -0.5; 0.5; 0.25; 0.25];
+v = project_fluxes(N, find(network.external), vd, [], []);
+assert(v(2) < -0.4);                                          % no information: data sign
+keq = [nan; 10; nan; nan; nan];
+v = project_fluxes(N, find(network.external), vd, [], [], struct('keq', keq, 'c_data', [nan; 1; 1; nan; nan; nan]));
+assert(v(2) >= 0 && max(abs(N(internal,:) * v)) < 1e-6);
+v = project_fluxes(N, find(network.external), vd, [], [], struct('keq', keq, 'c_min', [nan; 1; 0.5; nan; nan; nan], 'c_max', [nan; 2; 1; nan; nan; nan]));
+assert(v(2) >= 0);                                            % sign inferred from concentration bounds
+v = project_fluxes(N, find(network.external), vd, [], [], struct('keq', keq, 'c_data', [nan; 1; nan; nan; nan; nan]));
+assert(v(2) < -0.4);                                          % c(S3) unknown and unbounded: no inference
+v = project_fluxes(N, find(network.external), vd, [], [], struct('dmu', [nan; -1; nan; nan; nan]));
+assert(v(2) >= 0);                                            % given reaction Gibbs free energy
+failed = 0;
+try, project_fluxes(N, find(network.external), vd, [], [], struct('dmu', [nan; -1; nan; nan; nan]), [nan; -0.5; nan; nan; nan]); catch, failed = 1; end
+assert(failed == 1);                                          % fixed flux against the driving force: error
+
+%% project_fluxes (2026-11-22): small unknown fluxes are set to zero and the projection is repeated
+% A(ext) -R1-> B, two parallel reactions B -> C (R2 with data, R3 unknown), C -R4-> D(ext)
+Np = [-1 0 0 0; 1 -1 -1 0; 0 1 1 -1; 0 0 0 1];
+v = project_fluxes(Np, [1 4], [1; 0.5; nan; 1], 0.1*[1; 1; nan; 1], ones(4,1), struct('unknown_flux_zero_tolerance', 0));
+assert(v(3) > 0.3);
+v = project_fluxes(Np, [1 4], [1; 0.5; nan; 1], 0.1*[1; 1; nan; 1], ones(4,1), struct('unknown_flux_zero_tolerance', 0.6));
+assert(v(3) == 0 && abs(v(2) - v(1)) < 1e-6);

@@ -84,3 +84,27 @@ data = mnt_map_state_data(network, file, struct('columns_mean', {{'x_Mean'}}, 'm
 verifyEmpty(testCase, data.c_data);
 verifyEqual(testCase, data.v_data, [1; 0.5; nan]);
 verifyError(testCase, @() mnt_map_state_data(network, file, struct('enzyme_table_id', 'EnzymeConcentrationData')), ?MException);
+
+
+function test_load_state_data_orientation(testCase)
+
+% load_state_data_for_network (2026-11-22): fluxes are converted to the model orientation (formula, otherwise the
+% orientation stated in the identifier); a table that is already oriented is not converted again
+network = make_network;
+network.reaction_KEGG_orientation = [1; 1; 1];
+filename = [tempname '.tsv'];
+fid = fopen(filename, 'w');
+fprintf(fid, '!!SBtab TableID=''FluxKegg'' TableType=''Quantity'' Unit=''mM/s'' SBtabVersion=''1.1''\n');
+fprintf(fid, '!QuantityType\t!Reaction:Identifiers:kegg.reaction\tx\n');
+fprintf(fid, 'rate of reaction\tK1\t1\n');
+fprintf(fid, 'rate of reaction\t["K2","orientation-reversed"]\t0.5\n');
+fclose(fid);
+testCase.addTeardown(@() delete(filename));
+opt = struct('match_data_by', 'KeggId', 'columns_mean', {{'x'}});
+M = load_state_data_for_network(network, filename, 'reaction_rate', opt, 'FluxKegg');
+verifyEqual(testCase, M.Mean, [1; -0.5; nan]);
+T = sbtab_orient_data_table(network, sbtab_document_get_table(sbtab_document_load(filename), 'FluxKegg'), struct('match_data_by', 'KeggId'));
+M = load_state_data_for_network(network, T, 'reaction_rate', opt, 'FluxKegg');
+verifyEqual(testCase, M.Mean, [1; -0.5; nan]);                     % already oriented: unchanged
+M = load_state_data_for_network(network, filename, 'reaction_rate', setfield(opt, 'orient_data', 0), 'FluxKegg');
+verifyEqual(testCase, M.Mean, [1; 0.5; nan]);

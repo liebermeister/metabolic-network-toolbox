@@ -4,9 +4,11 @@ setup_test_path;
 network = example_network;          % S1, S2 -> S3 -> S4 -> S5, S6
 N = network.N;
 internal = find(network.external == 0);
+% shared by several sections (in script-based tests, only the code before the first section is shared)
+v  = [1; 1; 2; 1; 1];                 % stationary fluxes of the example network
+Nc = [-1 0 1; 1 -1 0; 0 1 -1];        % cycle A <=> B <=> C <=> A
 
 %% mnt_check_stationarity
-v = [1; 1; 2; 1; 1];
 assert(mnt_check_stationarity(N, internal, v));
 [ok, mismatch, ind] = mnt_check_stationarity(N, internal, [1; 1; 2; 1; 2]);
 assert(~ok && ind(2) && abs(mismatch(2) + 1) < 1e-12);
@@ -15,8 +17,7 @@ assert(~ok && ind(2) && abs(mismatch(2) + 1) < 1e-12);
 [ok, ind] = mnt_check_value_ranges([1; -1; 5], 0, 4, 'nonnegative');
 assert(~ok && isequal(ind, [false; true; true]));
 
-%% mnt_check_wegscheider: cycle A <=> B <=> C <=> A
-Nc = [-1 0 1; 1 -1 0; 0 1 -1];
+%% mnt_check_wegscheider: cycle A <=> B <=> C <=> A (Nc)
 assert(mnt_check_wegscheider(Nc, log([2; 3; 1/6])));
 assert(~mnt_check_wegscheider(Nc, log([2; 3; 1])));
 assert(mnt_check_wegscheider(Nc, log([2; nan; 1])));      % no cycle among known values

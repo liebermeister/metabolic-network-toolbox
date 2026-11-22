@@ -12,6 +12,8 @@ function [M, ids, states] = load_state_data_for_network(network, data_file, quan
 %   file_options.replace_ids_in_network = [];
 %   file_options.match_data_by          = 'ModelElementId'; % KeggId; 'BiggId'
 %   file_options.verbose                = 0;
+%   file_options.orient_data            = 1;   % (since 2026-11-22) convert fluxes and reaction Gibbs free
+%                                              % energies to the model orientation (sbtab_orient_data_table)
 %   file_options.unit                   = [];  % unit of the data (overrides the unit stated in the file;
 %                                          % e.g. 'mM' to use values in mmol/gCDW without conversion, as
 %                                          % before 2026-11-14, when units were not checked)
@@ -38,6 +40,7 @@ file_options_default.replace_ids_in_network = [];
 file_options_default.match_data_by = 'ModelElementId'; % 'KeggId'; ; 'BiggId'%
 file_options_default.verbose = 0;
 file_options_default.unit = [];
+file_options_default.orient_data = 1;
 file_options = join_struct(file_options_default,file_options);
 
 if isempty(file_options.columns_mean)
@@ -141,6 +144,24 @@ if strcmp(quantity_type, 'concentration') && strcmp(file_options.match_data_by, 
   end
 end
 
+% reaction orientation (added 2026-11-22): fluxes and reaction Gibbs free energies are converted to the orientation
+% of the model reactions by sbtab_orient_data_table (orientation from reaction formulas in the table, otherwise from
+% the orientation stated in the reaction identifiers, e.g. ["R00345","orientation-reversed"]). Before, the orientation
+% was ignored (e.g. the E. coli PPC flux of Davidi 2016 had the wrong sign). Tables that were already converted
+% (e.g. by mnt_map_state_data) are not changed again: their formulas and identifiers state the model orientation.
+if file_options.orient_data && any(strcmp(quantity_type, {'rate of reaction', 'Gibbs energy of reaction'}))
+  if ischar(data_file), data_file = sbtab_document_load(data_file); end
+  if strcmp(sbtab_object_type(data_file), 'document')
+    if isempty(table_name), tn = sbtab_document_get_table_names(data_file); table_name = tn{1}; end
+    data_file = sbtab_document_get_table(data_file, table_name);
+  end
+  [data_file, orientation_report] = sbtab_orient_data_table(network, data_file, struct('match_data_by', file_options.match_data_by));
+  if length(orientation_report.reversed_reactions)
+    display(sprintf('- (load_state_data_for_network.m): %s data of %d reactions converted to the model orientation (%s)', ...
+                    quantity_type, length(orientation_report.reversed_reactions), strjoin(column(orientation_report.reversed_reactions)', ', ')));
+  end
+end
+
 [M.Mean, ~, states, M.Unit] = sbtab_load_quantity_data(data_file, table_name, quantity_type, id_column, element_IDs, mean_columns,1);
 ids = model_IDs;
 
@@ -186,3 +207,4 @@ end
 if prod(isnan(M.Mean))
   warning(sprintf('No data for data type "%s" found in data file',quantity_type))
 end
+
