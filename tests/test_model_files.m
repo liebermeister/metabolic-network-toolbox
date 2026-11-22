@@ -47,6 +47,18 @@ mnt_save_model_and_state(fullfile(outdir, 'NetworkModel'), network, [], [], [], 
 [n0, v0, c0, keq0, theta0, G0] = mnt_load_model_and_state(fullfile(outdir, 'NetworkModel.tsv'));
 assert(isequal(full(n0.N), full(network.N)) && isempty(keq0) && isempty(theta0));
 assert(~isempty(G0));
+% identity: SBtab document attributes and .mat variable
+identity = struct('Model', 'test-model', 'ModelVariant', 'basic', 'ReferenceState', 'state-1', 'ReferenceStateVariant', '', 'Description', 'it''s a test');
+mnt_save_model_and_state(fullfile(outdir, 'ModelId'), network, v, c, keq, [], struct('formats', {{'mat','tsv'}}, 'identity', identity));
+[~, ~, ~, ~, ~, ~, id_tsv] = mnt_load_model_and_state(fullfile(outdir, 'ModelId.tsv'));
+[~, ~, ~, ~, ~, ~, id_mat] = mnt_load_model_and_state(fullfile(outdir, 'ModelId.mat'));
+assert(strcmp(id_tsv.Model, 'test-model') && strcmp(id_tsv.ModelVariant, 'basic') && strcmp(id_tsv.ReferenceState, 'state-1'));
+assert(~isfield(id_tsv, 'ReferenceStateVariant') && strcmp(id_tsv.Description, 'its a test'));
+assert(isequal(id_tsv, id_mat));
+t = fileread(fullfile(outdir, 'ModelId.tsv'));
+assert(contains(t, 'Model=''test-model''') && contains(t, 'Document=''Model'''));
+[~, ~, ~, ~, ~, ~, id0] = mnt_load_model_and_state(fullfile(outdir, 'Model.tsv'));
+assert(isempty(fieldnames(id0)));
 rmdir(outdir, 's');
 
 %% cobra_to_network: exchange reactions by prefix, external metabolites by compartment, biomass from objective

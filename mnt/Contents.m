@@ -27,6 +27,7 @@
 %   graphics            - network graphics ('help netgraph_draw')
 %   io                  - import and export: SBML, SBtab, COBRA
 %   utils               - constants and version numbers
+%   toolkit/provenance  - provenance of model and data files: PROVENANCE.tsv, provenance_record ('help provenance')
 %   demo                - demo script
 %
 % Other packages required: see README.md

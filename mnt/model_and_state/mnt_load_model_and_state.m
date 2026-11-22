@@ -1,6 +1,6 @@
-function [network, v, c, keq, theta, networkG] = mnt_load_model_and_state(model_state_file, filetype)
+function [network, v, c, keq, theta, networkG, identity] = mnt_load_model_and_state(model_state_file, filetype)
 
-% [network, v, c, keq, theta, networkG] = mnt_load_model_and_state(model_state_file, filetype)
+% [network, v, c, keq, theta, networkG, identity] = mnt_load_model_and_state(model_state_file, filetype)
 %
 % Load a model (network struct) and its reference state from a .mat, SBtab or SBML file
 %
@@ -22,6 +22,10 @@ function [network, v, c, keq, theta, networkG] = mnt_load_model_and_state(model_
 %   networkG  network struct with graphics information: variable networkG of a .mat file, or rebuilt
 %             from the table NetworkLayout of an SBtab file (netgraph_layout_from_table; since 2026-11-17);
 %             otherwise []
+%   identity  struct with what the file says about itself (fields Model, ModelVariant, ReferenceState,
+%             ReferenceStateVariant, Description, ...; written by mnt_save_model_and_state, option identity):
+%             attributes of the SBtab document line, or the variable identity of a .mat file; struct() if
+%             the file contains none (and always for SBML files)
 %
 % Files without state (e.g. basic network models written by mnt_save_model_and_state with empty v, c,
 % keq): v, c (NaN or empty), keq and theta are returned as written in the file; keq and theta are empty
@@ -44,6 +48,7 @@ end
 
 networkG = [];
 dmu      = [];
+identity = struct;
 
 switch filetype
   case 'matlab'
@@ -53,11 +58,15 @@ switch filetype
     c        = X.c;
     keq      = X.keq;
     if isfield(X,'networkG'), networkG = X.networkG; end
+    if isfield(X,'identity'), identity = X.identity; end
   case 'sbtab'
     [network, c, v, dmu, keq] = sbtab_network_state_load(model_state_file);
     sbtab_doc = sbtab_document_load(model_state_file);
     if any(strcmp('NetworkLayout', sbtab_document_get_table_names(sbtab_doc)))
       networkG = netgraph_layout_from_table(network, sbtab_document_get_table(sbtab_doc, 'NetworkLayout'));
+    end
+    if isfield(sbtab_doc, 'attributes') && isstruct(sbtab_doc.attributes)
+      identity = mnt_model_identity_clean(rmfield_if(sbtab_doc.attributes, {'Document', 'Date', 'SBtabVersion'}));
     end
   case 'sbml'
     [network, c, v, dmu, keq] = sbml_network_state_load(model_state_file);
@@ -75,3 +84,9 @@ if isempty(keq) || isempty(c)
 else
   theta = log(keq) - network.N' * log(c);
 end
+
+
+% -----------------------------------------------------------
+
+function s = rmfield_if(s, names)
+s = rmfield(s, intersect(fieldnames(s), names));

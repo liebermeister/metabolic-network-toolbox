@@ -25,6 +25,16 @@ function mnt_save_model_and_state(model_outfile, network, v, c, keq, networkG, o
 %   .formats        files to write, subset of {'mat','tsv','xml'}             (default: all three)
 %   .model_name     model name in the SBML file (default: name of the folder that contains the file;
 %                   hyphens replaced by underscores)
+%   .identity       struct describing what the file contains (default: none), with any of the fields
+%                     Model                  model name, e.g. 'escherichia-coli-ccm'
+%                     ModelVariant           model variant, e.g. 'basic'
+%                     ReferenceState         reference state, e.g. 'gerosa-condition-1-acetate'
+%                     ReferenceStateVariant  variant of the reference state, e.g. 'thermo-feasible'
+%                     Description            free text
+%                   (other fields are allowed). Written as attributes of the document line of the SBtab
+%                   file (!!!SBtab ... Model='escherichia-coli-ccm' ModelVariant='basic' ...), as the
+%                   variable 'identity' of the .mat file, and into the name and notes of the SBML model.
+%                   With an identity, the file name can stay generic (Model.tsv): the file says what it is.
 %
 % mnt_load_model_and_state reads the files; for SBtab files, networkG is rebuilt from the table
 % NetworkLayout (netgraph_layout_from_table).
@@ -35,7 +45,18 @@ function mnt_save_model_and_state(model_outfile, network, v, c, keq, networkG, o
 
 eval(default('networkG','[]','options','struct'));
 [~, folder_name] = fileparts(fileparts(model_outfile));
-options = join_struct(struct('mat_variables', struct, 'formats', {{'mat','tsv','xml'}}, 'model_name', folder_name), options);
+options = join_struct(struct('mat_variables', struct, 'formats', {{'mat','tsv','xml'}}, 'model_name', folder_name, 'identity', struct), options);
+identity = mnt_model_identity_clean(options.identity);
+sbml_notes = '';
+if ~isempty(fieldnames(identity))
+  fn = fieldnames(identity);
+  sbml_notes = strjoin(cellfun(@(f) sprintf('%s: %s', f, identity.(f)), fn, 'UniformOutput', false), '; ');
+  parts = {};
+  for f = {'Model', 'ModelVariant', 'ReferenceState', 'ReferenceStateVariant'}
+    if isfield(identity, f{1}) && ~isempty(identity.(f{1})), parts{end+1} = identity.(f{1}); end
+  end
+  if ~isempty(parts), options.model_name = strjoin(parts, '__'); end
+end
 
 if isfield(network, 'kinetics'), network = rmfield(network, 'kinetics'); end
 
@@ -57,12 +78,17 @@ if ismember('mat', options.formats)
   S.v        = v;
   S.c        = c;
   S.keq      = keq;
+  if ~isempty(fieldnames(identity)), S.identity = identity; end
   save([model_outfile '.mat'], '-struct', 'S');
 end
 
 % SBtab file
 if ismember('tsv', options.formats)
   sbtab = network_to_sbtab(network, struct('c', c, 'v', v, 'dmu', dmu, 'keq', keq, 'verbose', 0));
+  fn = fieldnames(identity);
+  for it = 1:length(fn)
+    sbtab.attributes.(fn{it}) = identity.(fn{it});
+  end
   if ~isempty(networkG)
     sbtab = sbtab_document_add_table(sbtab, 'NetworkLayout', netgraph_layout_table(networkG));
   end
@@ -71,5 +97,5 @@ end
 
 % SBML file
 if ismember('xml', options.formats)
-  sbml_network_state_save(network, c, v, [model_outfile '.xml'], dmu, struct('name', strrep(options.model_name,'-','_'), 'verbose', 0), keq);
+  sbml_network_state_save(network, c, v, [model_outfile '.xml'], dmu, struct('name', strrep(options.model_name,'-','_'), 'notes', sbml_notes, 'verbose', 0), keq);
 end

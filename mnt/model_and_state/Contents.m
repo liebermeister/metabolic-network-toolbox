@@ -3,6 +3,7 @@
 % Loading and saving
 %   mnt_load_model_and_state    - Load model and reference state from a .mat, SBtab or SBML file (type from the extension)
 %   mnt_save_model_and_state    - Save model and reference state (or a network without state) as .mat, SBtab and SBML files
+%   mnt_model_identity_clean    - Identity of a model file (Model, ModelVariant, ReferenceState, ...): check and clean
 %
 % Data mapping
 %   mnt_map_state_data          - Read flux, concentration and enzyme data from SBtab files and map them to a model
