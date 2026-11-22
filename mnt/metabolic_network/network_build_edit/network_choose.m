@@ -82,6 +82,19 @@ else
   if isfield(network,'regulation_matrix')
     subnetwork.regulation_matrix = network.regulation_matrix(indr,indm);
   end
+  % square networks (nm == nr; since 2026-11-22): further vector fields whose name says whether they refer to
+  % metabolites (metabolite_*) or reactions (reaction_*), e.g. metabolite_BIGGID, metabolite_compartments,
+  % metabolite_names, reaction_names (before, these fields were dropped)
+  fn = fieldnames(network);
+  for it = 1:length(fn)
+    if isfield(subnetwork, fn{it}), continue; end
+    if ~isequal(size(network.(fn{it})), [nm,1]), continue; end
+    if strncmp(fn{it}, 'metabolite', 10)
+      subnetwork.(fn{it}) = network.(fn{it})(indm);
+    elseif strncmp(fn{it}, 'reaction', 8)
+      subnetwork.(fn{it}) = network.(fn{it})(indr);
+    end
+  end
 end
 
 

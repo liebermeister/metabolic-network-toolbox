@@ -220,6 +220,12 @@ if exist('compound_columns','var')
     compound_columns = rmfield(compound_columns,'Location');
   end
 
+  % compound without localisation (column BaseCompound; since 2026-11-22)
+  if isfield(compound_columns,'BaseCompound')
+    network.metabolite_base_compounds = column(compound_columns.BaseCompound(ll));
+    compound_columns = rmfield(compound_columns,'BaseCompound');
+  end
+
 end
 
 if isfield(columns,'Name')

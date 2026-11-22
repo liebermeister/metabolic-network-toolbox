@@ -153,6 +153,8 @@ else
   filename_position   = sbtab_table_of_type(filename, 'Position',   {'Position', 'Layout'});
   % Compartment table (optional; columns ID, Size)
   filename_compartment = sbtab_table_of_type(filename, 'Compartment', {'Compartment'});
+  % Pool table (optional; pooled compounds, columns ID, Members, Weighting; since 2026-11-22)
+  filename_pool = sbtab_table_of_type(filename, 'Pool', {'Pool'});
 end
 
 % a layout file given in options.position_file has priority
@@ -187,6 +189,16 @@ elseif isfield(network, 'metabolite_compartments')
   locations = network.metabolite_compartments(~cellfun(@isempty, network.metabolite_compartments));
   network.compartments      = unique(locations, 'stable');
   network.compartment_sizes = ones(length(network.compartments),1);
+end
+
+% reference volume of fluxes and enzyme amounts (document attribute ReferenceVolume; since 2026-11-22)
+if isstruct(filename) && isfield(filename, 'attributes') && isfield(filename.attributes, 'ReferenceVolume')
+  network.reference_volume = filename.attributes.ReferenceVolume;
+end
+
+% pooled compounds (table Pool; since 2026-11-22)
+if exist('filename_pool','var') && ~isempty(filename_pool)
+  network = sbtab_pools_to_network(network, filename_pool);
 end
 
 if isfield(network,'IsReversible')
@@ -245,6 +257,12 @@ end
 function network = sbtab_compartments_to_network(network, compartment_table)
 
 % Compartments and their sizes from an SBtab table of type Compartment (columns ID, Size)
+% Optional columns (since 2026-11-22; SBtab 1.1/1.2 compartment extension):
+%   Unit               -> network.compartment_size_unit (sizes are relative to the reference volume if
+%                         Unit is empty or 'dimensionless'; network.compartment_sizes holds the values as given)
+%   pH, IonicStrength, pMg, ElectricPotential (mV)
+%                      -> network.compartment_pH, compartment_ionic_strength, compartment_pMg,
+%                         compartment_electric_potential (NaN where missing)
 
 ids   = column(sbtab_table_get_column(compartment_table, 'ID'));
 sizes = ones(length(ids),1);
@@ -253,12 +271,49 @@ if sbtab_table_has_column(compartment_table, 'Size')
 end
 network.compartments      = ids;
 network.compartment_sizes = sizes;
+if sbtab_table_has_column(compartment_table, 'Unit')
+  network.compartment_size_unit = column(sbtab_table_get_column(compartment_table, 'Unit'));
+end
+optional_columns = {'pH', 'compartment_pH'; 'IonicStrength', 'compartment_ionic_strength'; ...
+                    'pMg', 'compartment_pMg'; 'ElectricPotential', 'compartment_electric_potential'};
+for it = 1:size(optional_columns, 1)
+  if sbtab_table_has_column(compartment_table, optional_columns{it,1})
+    network.(optional_columns{it,2}) = column(sbtab_table_get_column(compartment_table, optional_columns{it,1}, 1));
+  end
+end
 if isfield(network, 'metabolite_compartments')
   unknown = setdiff(network.metabolite_compartments(~cellfun(@isempty, network.metabolite_compartments)), ids);
   if ~isempty(unknown)
     warning('sbtab_to_network: compartment(s) %s (column Compound!Location) not in the Compartment table', strjoin(unknown, ', '));
   end
 end
+
+
+% -------------------------------------------------------------------
+
+function network = sbtab_pools_to_network(network, pool_table)
+
+% Pooled compounds from an SBtab table of type Pool (since 2026-11-22):
+%   network.metabolite_pools          cell array {pool ID, {member IDs}; ...} (format of the IMF option
+%                                     metabolite_pools; members: compound IDs, joined by ' + ' in the table)
+%   network.metabolite_pool_weighting cell array of 'amount' (default) or 'concentration'
+
+ids = column(sbtab_table_get_column(pool_table, 'ID'));
+members = repmat({''}, length(ids), 1);
+if sbtab_table_has_column(pool_table, 'Members')
+  members = column(sbtab_table_get_column(pool_table, 'Members'));
+end
+weighting = repmat({'amount'}, length(ids), 1);
+if sbtab_table_has_column(pool_table, 'Weighting')
+  weighting = column(sbtab_table_get_column(pool_table, 'Weighting'));
+  weighting(cellfun(@isempty, weighting)) = {'amount'};
+end
+network.metabolite_pools = cell(length(ids), 2);
+for it = 1:length(ids)
+  network.metabolite_pools{it,1} = ids{it};
+  network.metabolite_pools{it,2} = column(strtrim(strsplit(members{it}, '+')));
+end
+network.metabolite_pool_weighting = weighting;
 
 
 % -------------------------------------------------------------------

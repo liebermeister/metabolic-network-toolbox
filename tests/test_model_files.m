@@ -21,6 +21,28 @@ assert(isequal(network2.metabolite_compartments(:), network.metabolite_compartme
 assert(isequal(network2.compartments(:), network.compartments(:)));
 assert(isequal(network2.compartment_sizes(:), network.compartment_sizes(:)));
 
+%% compartment extension (2026-11-22): Unit, pH, IonicStrength, pMg, ElectricPotential, BaseCompound, Pool, ReferenceVolume
+networkX = network;
+networkX.compartment_size_unit          = {'dimensionless'; 'dimensionless'};
+networkX.compartment_pH                 = [7.6; 7];
+networkX.compartment_ionic_strength     = [0.25; 0.1];
+networkX.compartment_pMg                = [3; 3];
+networkX.compartment_electric_potential = [-150; 0];
+networkX.metabolite_base_compounds      = {'A'; 'A'; 'B'; 'C'; 'D'; 'E'};
+networkX.metabolite_pools               = {'pool_A', {'S1'; 'S2'}; 'pool_BC', {'S3'; 'S4'}};
+networkX.metabolite_pool_weighting      = {'amount'; 'concentration'};
+networkX.reference_volume               = 'cell';
+filename = [tempname '.tsv'];
+sbtab_network_state_save(networkX, c, v, filename, [], struct('verbose', 0), keq);
+network2 = sbtab_network_state_load(filename);
+delete(filename);
+for f = {'compartment_size_unit', 'compartment_pH', 'compartment_ionic_strength', 'compartment_pMg', 'compartment_electric_potential', ...
+         'metabolite_base_compounds', 'metabolite_pools', 'metabolite_pool_weighting', 'reference_volume'}
+  assert(isfield(network2, f{1}) && isequal(network2.(f{1}), networkX.(f{1})), ['round trip: ' f{1}]);
+end
+% files without the new elements: no new fields
+assert(~isfield(sbtab_network_state_load_tmp(network, c, v, keq), 'metabolite_pools'));
+
 %% network_choose keeps compartments and restricts biomass reactions
 network.biomass_reactions = {'E5'; 'E3'};
 sub = network_choose(network, 1:6, [1 2 3 4], 1);
@@ -94,3 +116,11 @@ assert(isequal(n2.metabolite_compartments, network.metabolite_compartments) && i
 assert(isequal(full(n2.N(:,end))', [0 0 -1 1 0 0]) && isequal(size(n2.regulation_matrix), [6 6]));
 n3 = network_add_reaction(network, {'S3','X'}, [-1 1], 'new');   % new metabolite X (external)
 assert(length(n3.metabolites) == 7 && n3.external(7) == 1 && length(n3.metabolite_compartments) == 7);
+
+
+function n = sbtab_network_state_load_tmp(network, c, v, keq)
+filename = [tempname '.tsv'];
+sbtab_network_state_save(network, c, v, filename, [], struct('verbose', 0), keq);
+n = sbtab_network_state_load(filename);
+delete(filename);
+end

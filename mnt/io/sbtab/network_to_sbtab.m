@@ -273,6 +273,9 @@ if ~options.only_reaction_table
   if isfield(network, 'metabolite_compartments') && numel(network.metabolite_compartments) == length(network.metabolites)
     compound_table = sbtab_table_add_column(compound_table,'Location', column(network.metabolite_compartments));
   end
+  if isfield(network, 'metabolite_base_compounds') && numel(network.metabolite_base_compounds) == length(network.metabolites)
+    compound_table = sbtab_table_add_column(compound_table,'BaseCompound', column(network.metabolite_base_compounds));
+  end
 
   if isfield(network, 'is_cofactor')
     compound_table = sbtab_table_add_column(compound_table,'IsCofactor',network.is_cofactor);
@@ -291,7 +294,30 @@ if ~options.only_reaction_table
     end
     compartment_table = sbtab_table_construct(struct('TableID','Compartment','TableType','Compartment','TableName','Compartment'), ...
                                               {'ID','Size'}, {column(network.compartments), compartment_sizes});
+    % optional columns (since 2026-11-22)
+    optional_columns = {'compartment_size_unit', 'Unit'; 'compartment_pH', 'pH'; 'compartment_ionic_strength', 'IonicStrength'; ...
+                        'compartment_pMg', 'pMg'; 'compartment_electric_potential', 'ElectricPotential'};
+    for it = 1:size(optional_columns, 1)
+      if isfield(network, optional_columns{it,1}) && numel(network.(optional_columns{it,1})) == length(network.compartments)
+        compartment_table = sbtab_table_add_column(compartment_table, optional_columns{it,2}, column(network.(optional_columns{it,1})));
+      end
+    end
     sbtab_document = sbtab_document_add_table(sbtab_document,'Compartment',compartment_table);
+  end
+
+  % pooled compounds (table Pool; since 2026-11-22)
+  if isfield(network, 'metabolite_pools') && ~isempty(network.metabolite_pools)
+    pool_members = cellfun(@(m) strjoin(cellstr(m(:)'), ' + '), network.metabolite_pools(:,2), 'UniformOutput', false);
+    pool_weighting = repmat({'amount'}, size(network.metabolite_pools, 1), 1);
+    if isfield(network, 'metabolite_pool_weighting'), pool_weighting = column(network.metabolite_pool_weighting); end
+    pool_table = sbtab_table_construct(struct('TableID','Pool','TableType','Pool','TableName','Pool'), ...
+                                       {'ID','Members','Weighting'}, {column(network.metabolite_pools(:,1)), pool_members, pool_weighting});
+    sbtab_document = sbtab_document_add_table(sbtab_document,'Pool',pool_table);
+  end
+
+  % reference volume (document attribute ReferenceVolume; since 2026-11-22)
+  if isfield(network, 'reference_volume') && ~isempty(network.reference_volume)
+    sbtab_document.attributes.ReferenceVolume = network.reference_volume;
   end
 
   % Regulator table (regulators of gene expression; column ActivityCondition, e.g. '+ FBP'),
