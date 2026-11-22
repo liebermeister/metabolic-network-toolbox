@@ -35,6 +35,14 @@ function kinetic_data = kinetic_data_load(data_quantities, parameter_prior, netw
 %   options.orient_reactions (default 1)
 %                    convert data matched by KEGG reaction IDs to the orientation of the model
 %                    reactions (0: no conversion, as before 2026-11-21; only to reproduce old results)
+%   options.repeated_values_mean (default 'geometric')
+%                    how repeated values for the same model element (several rows in a data table)
+%                    are combined: 'geometric' (multiplicative quantities, e.g. kcat, KM, Keq, by the
+%                    geometric mean of their medians, i.e. the mean of ln values, with the mean of the
+%                    std of ln values; additive quantities by the arithmetic mean) or 'arithmetic'
+%                    (all quantities by the arithmetic mean of their medians, means and stds, as before
+%                    2026-11-22; only to reproduce old results). Values from different data files are
+%                    not combined: a later file overrides an earlier one.
 %
 % Reaction orientations (SBtab 1.1 and 1.2): if data are matched to the model by KEGG reaction IDs
 % (options.use_kegg_ids), the data refer to the orientation stated in their reaction identifiers
@@ -78,6 +86,10 @@ options_default = load_config_table(fullfile(fileparts(mfilename('fullpath')), '
 
 options = join_struct(options_default,options);
 if ~isfield(options, 'orient_reactions') || isempty(options.orient_reactions), options.orient_reactions = 1; end
+if ~isfield(options, 'repeated_values_mean') || isempty(options.repeated_values_mean), options.repeated_values_mean = 'geometric'; end
+if ~ismember(options.repeated_values_mean, {'geometric','arithmetic'})
+  error('options.repeated_values_mean must be ''geometric'' or ''arithmetic''');
+end
 
 verbose = options.verbose;
 
@@ -735,6 +747,15 @@ for it = 1:length(data_quantities)
       new.my_std_ln(it5,1) = mean(my_std_ln(my_ind),'omitnan');
       new.my_upper(it5,1)  = min(my_upper(my_ind));
       new.my_lower(it5,1)  = max(my_lower(my_ind));
+      %% changed 2026-11-22: repeated values of multiplicative quantities are combined by their
+      %% geometric mean (mean of ln values; as stated in the SBtab specification); before, the
+      %% medians were averaged arithmetically (options.repeated_values_mean = 'arithmetic')
+      if length(my_ind) > 1 && strcmp(scaling, 'Multiplicative') && strcmp(options.repeated_values_mean, 'geometric')
+        new.my_median(it5,1) = exp(new.my_mean_ln(it5,1));
+        if isfinite(new.my_mean_ln(it5,1)) && isfinite(new.my_std_ln(it5,1))
+          [new.my_mean(it5,1), new.my_std(it5,1)] = lognormal_log2normal(new.my_mean_ln(it5,1), new.my_std_ln(it5,1));
+        end
+      end
     end
     ind_ok = find([new.rindices .* new.cindices] ~=0);
     rindices  = new.rindices(ind_ok);

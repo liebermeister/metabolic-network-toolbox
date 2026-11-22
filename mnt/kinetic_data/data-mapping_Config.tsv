@@ -16,3 +16,4 @@ use_python_version_defaults	0	Use the same default settings as the Python versio
 expected_unit		Expected unit of the data values (default: unit from the prior table)
 enforce_ranges	1	Enforce feasible ranges (bounds from the prior table)
 table_id		TableID of the data table (needed only if the data file contains several tables)
+repeated_values_mean	geometric	How repeated values (several rows for the same model element in one data table) are combined: geometric (multiplicative quantities by their geometric mean, additive quantities by the arithmetic mean; since 2026-11-22) or arithmetic (all by the arithmetic mean; before 2026-11-22)

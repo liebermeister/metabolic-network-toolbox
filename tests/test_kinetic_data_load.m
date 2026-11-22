@@ -59,3 +59,27 @@ fid = fopen(filename, 'w'); fprintf(fid, '%s\n', lines_km{:}); fclose(fid);
 [~, kinetic_data] = evalc('kinetic_data_load({''equilibrium constant'',''Michaelis constant''}, parameter_prior, network, filename, opt)');
 delete(filename);
 assert(abs(kinetic_data.KM.median(1,1) - 0.3) < 1e-12);
+
+%% repeated values (2026-11-22): multiplicative quantities are combined by their geometric mean;
+%% options.repeated_values_mean = 'arithmetic' gives the arithmetic mean (behavior before 2026-11-22)
+unit_kcat = parameter_prior.Unit{strcmp(parameter_prior.Symbol,'Kcatr')};
+lines_rep = {"!!SBtab TableID='ParameterData' TableType='Quantity'", ...
+             sprintf('!QuantityType\t!Reaction\t!Compound\t!Unit\t!Median'), ...
+             sprintf('product catalytic rate constant\tR1\t\t%s\t250', unit_kcat), ...
+             sprintf('product catalytic rate constant\tR1\t\t%s\t4500', unit_kcat), ...
+             sprintf('product catalytic rate constant\tR2\t\t%s\t30', unit_kcat), ...
+             sprintf('Michaelis constant\tR1\tA\t%s\t0.1', unit_km), ...
+             sprintf('Michaelis constant\tR1\tA\t%s\t10', unit_km)};
+filename = [tempname '.tsv'];
+fid = fopen(filename, 'w'); fprintf(fid, '%s\n', lines_rep{:}); fclose(fid);
+[~, kd_geo] = evalc('kinetic_data_load({''product catalytic rate constant'',''Michaelis constant''}, parameter_prior, network, filename, opt)');
+opt_arith = opt; opt_arith.repeated_values_mean = 'arithmetic';
+[~, kd_ari] = evalc('kinetic_data_load({''product catalytic rate constant'',''Michaelis constant''}, parameter_prior, network, filename, opt_arith)');
+delete(filename);
+assert(abs(kd_geo.Kcatr.median(1) - sqrt(250 * 4500)) < 1e-9);          % geometric mean 1060.66
+assert(abs(kd_geo.Kcatr.mean_ln(1) - mean(log([250 4500]))) < 1e-12);
+assert(abs(kd_geo.Kcatr.median(2) - 30) < 1e-12);                        % single value unchanged
+assert(abs(kd_geo.KM.median(1,1) - 1) < 1e-12);                          % geometric mean of 0.1 and 10
+assert(abs(kd_ari.Kcatr.median(1) - 2375) < 1e-9);                       % arithmetic mean
+assert(abs(kd_ari.KM.median(1,1) - 5.05) < 1e-12);
+assert(abs(kd_ari.Kcatr.median(2) - 30) < 1e-12);
