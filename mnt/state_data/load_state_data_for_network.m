@@ -12,6 +12,9 @@ function [M, ids, states] = load_state_data_for_network(network, data_file, quan
 %   file_options.replace_ids_in_network = [];
 %   file_options.match_data_by          = 'ModelElementId'; % KeggId; 'BiggId'
 %   file_options.verbose                = 0;
+%   file_options.unit                   = [];  % unit of the data (overrides the unit stated in the file;
+%                                          % e.g. 'mM' to use values in mmol/gCDW without conversion, as
+%                                          % before 2026-11-14, when units were not checked)
 %
 % Metabolite data matched by 'BiggId': the BiGG ids of the data (column Compound:Identifiers:bigg.metabolite,
 % in older files Compound:Identifiers:bigg.compound)
@@ -34,6 +37,7 @@ file_options_default.columns_std = [];
 file_options_default.replace_ids_in_network = [];
 file_options_default.match_data_by = 'ModelElementId'; % 'KeggId'; ; 'BiggId'%
 file_options_default.verbose = 0;
+file_options_default.unit = [];
 file_options = join_struct(file_options_default,file_options);
 
 if isempty(file_options.columns_mean)
@@ -147,6 +151,13 @@ else
 end
 
 M.ids = ids;
+
+if ~isempty(file_options.unit)
+  if ~isempty(M.Unit) && ~strcmp(M.Unit, file_options.unit)
+    display(sprintf('- (load_state_data_for_network.m): %s data: unit ''%s'' of the file replaced by ''%s'' (file_options.unit)', quantity_type, M.Unit, file_options.unit));
+  end
+  M.Unit = file_options.unit;
+end
 
 % units: concentrations (metabolites, enzymes) are converted to mM and Gibbs free energies to kJ/mol,
 % the units used in MNT; unknown units give an error

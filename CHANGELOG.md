@@ -4,6 +4,8 @@ Version numbers have the form MAJOR.MINOR.PATCH. MAJOR changes when existing cal
 
 ## Not released yet
 
+- `load_state_data_for_network` (2026-11-22): new file option `unit` (overrides the unit stated in the data file; e.g. `'mM'` to use enzyme data in mmol/gCDW without conversion, as before the unit check of 2026-11-14)
+
 - Bug fix (2026-11-22): output files wrote plain KEGG reaction IDs (`!Reaction:Identifiers:kegg.reaction`) also for model reactions that are reversed relative to KEGG. Since plain IDs mean `orientation-equal` (SBtab 1.1), `kinetic_data_load` with KEGG matching then converted these rows when the file was read again (kcat+/kcat- exchanged, Keq inverted, flux signs changed); found with the recomputed balanced parameter set of E. coli Noor 2016, which flipped the parameters of 11 reactions when read by model balancing. New function `mnt_reaction_kegg_identifiers(network)` (folder `data_orientation`) gives the IDs with orientation (`["R01015","orientation-reversed"]`); used by `modular_rate_law_to_sbtab` (balanced parameter files of parameter balancing and model balancing), `kinetic_data_print`, `state_data_save` and `save_network_state_data` (fluxes)
 
 - New function `mnt_prior_provenance(prior_input)` (folder `kinetic_data`, 2026-11-22): copy of a prior table (TableID `PriorTable`) and attributes that identify it (`PriorTable` file name, `PriorTableVersion` from the table attribute `Version`, `PriorTableChecksum` sha256 of the file), used by parameter balancing and model balancing to store the prior table in their result files
