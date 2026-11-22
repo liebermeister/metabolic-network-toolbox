@@ -252,3 +252,23 @@ verifyEqual(testCase, q(:), {'product catalytic rate constant'; 'substrate catal
                              'substrate catalytic rate constant'; 'Michaelis constant'; 'equilibrium constant'});
 v = sbtab_table_get_column(t2, 'Value', 1);
 verifyEqual(testCase, v(4:5), [0.5; 0.25], 'AbsTol', 1e-12);   % KM unchanged, Keq inverted
+
+
+function test_written_kegg_ids_keep_orientation(testCase)
+
+% output files: KEGG reaction IDs of reversed model reactions are written with their orientation,
+% so that reading the file again (KEGG matching) does not convert the values (bug fixed 2026-11-22)
+network = make_tim_pgk_network;
+network.reaction_KEGG_orientation = [-1; 1];
+verifyEqual(testCase, mnt_reaction_kegg_identifiers(network), {'["R01015","orientation-reversed"]'; 'R01512'});
+network.reaction_KEGG_orientation = [1; 1];
+verifyEqual(testCase, mnt_reaction_kegg_identifiers(network), {'R01015'; 'R01512'});
+% round trip: kinetic data written by kinetic_data_print are not converted when read again
+network.reaction_KEGG_orientation = [-1; -1];
+t = sbtab_table_construct(struct('TableID', 'Kinetic', 'TableType', 'Quantity'), ...
+      {'QuantityType', 'Reaction', 'Reaction:Identifiers:kegg.reaction', 'Value'}, ...
+      {{'substrate catalytic rate constant'; 'equilibrium constant'}, {'TIM'; 'PGK'}, ...
+       mnt_reaction_kegg_identifiers(network), {'30'; '4'}});
+[t2, report] = kinetic_data_orient_by_kegg_ids(rmfield(network, 'metabolite_KEGGID'), t);
+verifyEmpty(testCase, report.reversed_reactions);
+verifyEqual(testCase, sbtab_table_get_column(t2, 'Value', 1), [30; 4]);

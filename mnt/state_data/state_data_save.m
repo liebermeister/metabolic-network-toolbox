@@ -30,7 +30,7 @@ end
 reaction_KEGGID = [];
 if isfield(network,'reaction_KEGGID')
   if sum(cellfun('length',network.reaction_KEGGID))
-    reaction_KEGGID = network.reaction_KEGGID;
+    reaction_KEGGID = mnt_reaction_kegg_identifiers(network);   % with orientation (fluxes depend on it)
   end
 end
 

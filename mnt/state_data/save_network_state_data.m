@@ -50,7 +50,7 @@ switch quantity_type
     quantity_type = 'rate of reaction';
     switch options.match_data_by
       case 'KeggId'
-        element_IDs   = network.reaction_KEGGID;
+        element_IDs   = mnt_reaction_kegg_identifiers(network);   % with orientation (flux signs depend on it)
         id_column     = '!Reaction:Identifiers:kegg.reaction';
       case 'ModelElementId'
         element_IDs   = network.actions;

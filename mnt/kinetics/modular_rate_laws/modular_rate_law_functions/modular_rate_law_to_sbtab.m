@@ -161,7 +161,8 @@ else
 end
 
 if isfield(network, 'reaction_KEGGID')
-  reaction_KEGGID = network.reaction_KEGGID;
+  % with orientation (["R01015","orientation-reversed"] for model reactions reversed relative to KEGG)
+  reaction_KEGGID = mnt_reaction_kegg_identifiers(network);
 else
   reaction_KEGGID = repmat({''},nr,1);
 end

@@ -37,6 +37,8 @@ for it = 1:length(fn)
   species_kegg_column  = [];
   reaction_kegg_column = [];
 
+  % KEGG reaction IDs with orientation (see mnt_reaction_kegg_identifiers)
+  if isfield(network, 'reaction_KEGGID') && ~exist('reaction_kegg_ids','var'), reaction_kegg_ids = mnt_reaction_kegg_identifiers(network); end
   switch related_element
 
     case 'Species'
@@ -57,7 +59,7 @@ for it = 1:length(fn)
         species_kegg_column = [{'!Compound:Identifiers:kegg.compound'}; repmat({''},nii,1)];
       end
       if isfield(network, 'reaction_KEGGID')
-        reaction_kegg_column = [{'!Reaction:Identifiers:kegg.reaction'}; column(network.reaction_KEGGID(ii))];
+        reaction_kegg_column = [{'!Reaction:Identifiers:kegg.reaction'}; column(reaction_kegg_ids(ii))];
       end
 
     case 'Reaction/Species'
@@ -68,7 +70,7 @@ for it = 1:length(fn)
       end
       reaction_column = [{'!Reaction'}; column(network.actions(ij))];
       if isfield(network, 'reaction_KEGGID')
-        reaction_kegg_column = [{'!Reaction:Identifiers:kegg.reaction'}; column(network.reaction_KEGGID(ij))];
+        reaction_kegg_column = [{'!Reaction:Identifiers:kegg.reaction'}; column(reaction_kegg_ids(ij))];
       end
 
     case 'None'
