@@ -62,5 +62,14 @@
 %   netgraph_define_module         mark metabolites that form a module
 %   netgraph_remove                remove metabolites and reactions
 %
+% Colors from names, "nametone" (subfolder string_colors; formulas in string_colors/README.md)
+%   string_color                   color of a string (e.g. a metabolite id), the same in Matlab and Python
+%   string_color_options           settings (presets 'line', 'bright', 'map'; color spaces HSV, OKLCh)
+%   string_hash                    string -> integer (FNV-1a with MurmurHash3 finalizer)
+%   tree_colors                    colors for the nodes of a tree (e.g. proteomaps)
+%   coords_to_rgb                  color coordinates (HSV or OKLCh) -> RGB
+%   oklch_to_rgb, rgb_to_oklch     conversion between OKLCh (perceptual color space) and sRGB
+%   rgb_to_hex                     RGB colors -> hex codes '#rrggbb'
+%
 % Internal helper functions (layout computation, option checks, drawing of arcs, etc.)
 % are in the subfolder 'private'; they can only be called by the functions in this folder.

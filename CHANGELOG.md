@@ -4,6 +4,7 @@ Version numbers have the form MAJOR.MINOR.PATCH. MAJOR changes when existing cal
 
 ## Not released yet
 
+- New folder `mnt/graphics/string_colors` (2026-11-22): "nametone" colors from strings, e.g. metabolite, reaction or protein ids (`string_color`, `string_hash`, `string_color_options` with presets `line`, `bright`, `map` and color spaces HSV and OKLCh (perceptual), `coords_to_rgb`, `oklch_to_rgb`, `rgb_to_oklch`, `rgb_to_hex`); optional discrete brightness levels and minimal distance between the colors of a list (both off by default), and colors for the nodes of a tree in which sub-branches inherit the color tone of their parent (`tree_colors`, e.g. for proteomaps). Simple, documented formulas (README.md in the folder), so that other implementations give the same colors (Python implementation: `~/projekte/metabolic-modeling-tools/string-colors-python/`, identical results); demo `mnt_example_string_colors`, tests `tests/test_string_colors.m`
 - `project_fluxes` (2026-11-22): the single function for projecting flux data to stationary fluxes (all Matlab callers use it; model balancing through `mb_project_fluxes`). New defaults and options:
   * `prior_for_unknown_fluxes = 1` (weak prior for unknown fluxes in method `euclidean`; before 0: unknown fluxes were unbounded, the result could be non-unique or the projection could fail)
   * `complete_missing_std = 1`: known fluxes without a positive std get the std of `guess_flux_std` (before, their values were ignored)

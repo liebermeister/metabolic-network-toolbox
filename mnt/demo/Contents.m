@@ -10,3 +10,4 @@
 % mnt_example_control_analysis - elasticities, control and response coefficients
 % mnt_example_graphics         - draw a network, with concentrations and fluxes
 % mnt_example_import_export    - save a network to an SBtab file and load it again
+% mnt_example_string_colors    - colors from names (line plots) and colors in a tree (proteomaps)
