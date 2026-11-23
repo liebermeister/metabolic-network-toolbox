@@ -156,7 +156,25 @@ else
   % [y,~,exitflag] = lp_solve(z,A,b,A_eq,b_eq);
 
   opt = optimset('Algorithm', 'interior-point-convex', 'Display','off');
-  [y,~,exitflag]  = qp_solve(diag(0.001 + z), z ,full(A),b,full(A_eq),b_eq,[],[],[],opt);
+  % Two stages (since 2026-11-23):
+  % (1) linear program: exact optimum theta_opt (= - MDF)
+  % (2) quadratic program: among the solutions with theta <= theta_opt + tolerance, the one with the smallest
+  %     log concentrations (small quadratic regularisation; makes the concentrations unique)
+  % Before 2026-11-23, a single quadratic program with the weight 1.001 on theta was used, which limited the MDF
+  % to about 1 RT; a single program with weights on the log concentrations only still gives a non-optimal theta
+  % in large models (the regularisation pulls theta away from its optimum).
+  H = diag([0.001 * ones(nm,1); 0]);
+  [y_lp,~,exitflag] = lp_solve(z, full(A), b, full(A_eq), b_eq);
+  if exitflag == 1
+    theta_opt = y_lp(end);
+    A2 = [full(A); zeros(1,nm), 1];
+    b2 = [b; theta_opt + 1e-6 * max(1, abs(theta_opt))];
+    [y,~,exitflag] = qp_solve(H, zeros(nm+1,1), A2, b2, full(A_eq), b_eq, [],[],[],opt);
+    if exitflag ~= 1, y = y_lp; exitflag = 1; end
+  else
+    % no LP solution (e.g. unbounded theta without concentration bounds): regularised problem
+    [y,~,exitflag] = qp_solve(H, z ,full(A),b,full(A_eq),b_eq,[],[],[],opt);
+  end
 
   display('Using quadratic regularisation for metabolite values')
 
