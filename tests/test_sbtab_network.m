@@ -188,19 +188,21 @@ if has_mnt
   assert(isempty(network_biomass_reactions(networkB3, {'R2'})));
 end
 
-%% non-enzymatic reactions: network.non_enzymatic_reactions <-> table attribute NonEnzymaticReactionID
+%% non-enzymatic reactions: network.reaction_is_non_enzymatic <-> Reaction column IsNonEnzymatic
 if has_mnt
   networkN = network;
-  networkN.non_enzymatic_reactions = {'R2'};
+  networkN.reaction_is_non_enzymatic = strcmp(network.actions(:), 'R2');
   [~, d] = evalc('network_to_sbtab(networkN)');
-  assert(strcmp(d.tables.Reaction.attributes.NonEnzymaticReactionID, 'R2'));
+  assert(ismember('IsNonEnzymatic', d.tables.Reaction.column.column_names));
   [~, networkN2] = evalc('sbtab_to_network(d)');
-  assert(isequal(networkN2.non_enzymatic_reactions, {'R2'}));
   [reactions, is_ne] = network_non_enzymatic_reactions(networkN2);
   assert(isequal(reactions, {'R2'}) && isequal(is_ne(:)', strcmp(network.actions(:)', 'R2')));
-  % no attribute: empty list
+  % subnetworks keep the flags of their reactions
+  sub = network_choose(networkN2, 1:length(networkN2.metabolites), find(strcmp(networkN2.actions, 'R2')));
+  assert(isequal(network_non_enzymatic_reactions(sub), {'R2'}));
+  % no flags: no column, empty list
   [~, d] = evalc('network_to_sbtab(network)');
-  assert(~isfield(d.tables.Reaction.attributes, 'NonEnzymaticReactionID'));
+  assert(~ismember('IsNonEnzymatic', d.tables.Reaction.column.column_names));
   [~, networkN3] = evalc('sbtab_to_network(d)');
   assert(isempty(network_non_enzymatic_reactions(networkN3)));
   % biomass reactions are not non-enzymatic reactions
@@ -208,7 +210,7 @@ if has_mnt
   [~, d] = evalc('network_to_sbtab(networkN)');
   lastwarn('');
   [~, networkN4] = evalc('sbtab_to_network(d)');
-  assert(isempty(networkN4.non_enzymatic_reactions) && contains(lastwarn, 'BiomassReactionID'));
+  assert(isempty(network_non_enzymatic_reactions(networkN4)) && contains(lastwarn, 'BiomassReactionID'));
 end
 
 %% metabolite data matched by BiGG ids (compartment notations may differ)

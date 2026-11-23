@@ -32,11 +32,11 @@ function [network, kinetic_data] = sbtab_to_network(filename,options)
 % list of reaction IDs, e.g. BiomassReactionID='Biomass_Ecoli_core_w_GAM') is read into the field
 % network.biomass_reactions (cell array of strings; empty if the attribute is missing)
 %
-% Non-enzymatic reactions: the optional attribute NonEnzymaticReactionID of the Reaction table (comma-
-% separated list) declares reactions that the model treats as not catalysed by an enzyme (diffusion,
+% Non-enzymatic reactions: the optional Boolean column !IsNonEnzymatic of the Reaction table (SBtab
+% standard column) declares reactions that the model treats as not catalysed by an enzyme (diffusion,
 % spontaneous reactions, pseudo or lumped reactions such as ATP maintenance): no enzyme, no enzyme cost.
-% It is read into network.non_enzymatic_reactions (see network_non_enzymatic_reactions). Biomass
-% reactions are declared only by BiomassReactionID; they are removed from this list with a warning.
+% It is read into network.reaction_is_non_enzymatic (logical; see network_non_enzymatic_reactions).
+% Biomass reactions are declared only by BiomassReactionID; if flagged, they are unflagged with a warning.
 %
 % OR: instead of a filename, an SBtab data structure can given directly!!
 %
@@ -187,11 +187,14 @@ if length(filename_regulator)
 end
 
 network.biomass_reactions = sbtab_reaction_list_attribute(network, filename_reactions, 'BiomassReactionID', 'biomass');
-network.non_enzymatic_reactions = sbtab_reaction_list_attribute(network, filename_reactions, 'NonEnzymaticReactionID', 'non-enzymatic');
-is_biomass = ismember(network.non_enzymatic_reactions, network.biomass_reactions);
-if any(is_biomass)
-  warning('sbtab_to_network: biomass reaction(s) %s removed from NonEnzymaticReactionID (biomass reactions are declared by BiomassReactionID only)', strjoin(network.non_enzymatic_reactions(is_biomass), ', '));
-  network.non_enzymatic_reactions = network.non_enzymatic_reactions(~is_biomass);
+is_non_enzymatic = sbtab_reaction_boolean_column(network, filename_reactions, 'IsNonEnzymatic');
+if ~isempty(is_non_enzymatic)
+  is_biomass = ismember(network.actions(:), network.biomass_reactions);
+  if any(is_non_enzymatic & is_biomass)
+    warning('sbtab_to_network: biomass reaction(s) %s not treated as non-enzymatic (column IsNonEnzymatic; biomass reactions are declared by BiomassReactionID only)', strjoin(network.actions(is_non_enzymatic & is_biomass), ', '));
+    is_non_enzymatic = is_non_enzymatic & ~is_biomass;
+  end
+  network.reaction_is_non_enzymatic = is_non_enzymatic;
 end
 
 % compartments (since 2026-11-17): Compound!Location (read by network_build_from_sum_formulae) and table Compartment
@@ -349,6 +352,30 @@ unknown = setdiff(reactions, network.actions);
 if ~isempty(unknown)
   warning('sbtab_to_network: %s reaction(s) %s (table attribute %s) not found in the network', label, strjoin(unknown, ', '), attribute);
 end
+
+
+% -------------------------------------------------------------------
+
+function values = sbtab_reaction_boolean_column(network, reaction_table, column_name)
+
+% Boolean column of the Reaction table, as a logical vector over network.actions ([] if the column is
+% missing). Values True/true/1 -> true; False/false/0/empty -> false. Rows are matched by !ID.
+
+values = [];
+if ischar(reaction_table)
+  if ~exist(reaction_table, 'file'), return; end
+  reaction_table = sbtab_table_load(reaction_table);
+end
+if ~isstruct(reaction_table) || ~isfield(reaction_table, 'column') || ~ismember(column_name, reaction_table.column.column_names)
+  return
+end
+ids = sbtab_table_get_column(reaction_table, 'ID');
+raw = sbtab_table_get_column(reaction_table, column_name);
+if isnumeric(raw), raw = cellstr(num2str(raw(:))); end
+flag = ismember(lower(strtrim(raw(:))), {'true', '1'});
+[found, ind] = ismember(network.actions(:), ids(:));
+values = false(length(network.actions), 1);
+values(found) = flag(ind(found));
 
 
 % -------------------------------------------------------------------

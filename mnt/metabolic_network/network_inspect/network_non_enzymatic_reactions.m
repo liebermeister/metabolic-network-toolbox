@@ -5,8 +5,8 @@ function [reactions, is_non_enzymatic] = network_non_enzymatic_reactions(network
 % [reactions, is_non_enzymatic] = network_non_enzymatic_reactions(network)
 %
 % network           MNT network struct
-% reactions         column cell array of reaction IDs: network.non_enzymatic_reactions if this field
-%                   exists, otherwise {}
+% reactions         column cell array of the IDs of non-enzymatic reactions ({} if the network has no
+%                   field reaction_is_non_enzymatic)
 % is_non_enzymatic  logical column vector over network.actions
 %
 % Non-enzymatic reactions are reactions that the model treats as not catalysed by an enzyme:
@@ -14,13 +14,13 @@ function [reactions, is_non_enzymatic] = network_non_enzymatic_reactions(network
 % no enzyme and no enzyme cost (e.g. enzyme cost weight 0 in enzyme cost minimisation). Biomass
 % reactions are declared separately (network.biomass_reactions, see network_biomass_reactions).
 %
-% The field network.non_enzymatic_reactions is read from and written to the attribute
-% NonEnzymaticReactionID of the SBtab Reaction table (comma-separated list), see sbtab_to_network
-% and network_to_sbtab.
+% The field network.reaction_is_non_enzymatic (logical over network.actions) is read from and written
+% to the Boolean column !IsNonEnzymatic of the SBtab Reaction table, see sbtab_to_network and
+% network_to_sbtab.
 
-reactions = {};
-if isfield(network, 'non_enzymatic_reactions')
-  reactions = cellstr(network.non_enzymatic_reactions);
+is_non_enzymatic = false(length(network.actions), 1);
+if isfield(network, 'reaction_is_non_enzymatic') && ~isempty(network.reaction_is_non_enzymatic)
+  is_non_enzymatic = logical(network.reaction_is_non_enzymatic(:));
 end
+reactions = network.actions(is_non_enzymatic);
 reactions = reactions(:);
-is_non_enzymatic = ismember(network.actions(:), reactions);
