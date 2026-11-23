@@ -370,7 +370,7 @@ if options.modular_rate_law_table
     case 'numeric'
       quantity_table = numeric_to_sbtab(network,options);
     otherwise
-      quantity_table = modular_rate_law_to_sbtab(network,[],struct('use_sbml_ids',options.use_sbml_ids,'write_concentrations',options.write_concentrations,'write_enzyme_concentrations',options.write_enzyme_concentrations,'document_name',options.document_name,'modular_rate_law_parameter_id',options.modular_rate_law_parameter_id,'flag_minimal_output',0,'omit_kegg_ids',options.omit_kegg_ids,'standard_concentration',options.standard_concentration));
+      quantity_table = modular_rate_law_to_sbtab(network,[],struct('use_sbml_ids',options.use_sbml_ids,'adjust_ids',options.adjust_metabolite_ids,'write_concentrations',options.write_concentrations,'write_enzyme_concentrations',options.write_enzyme_concentrations,'document_name',options.document_name,'modular_rate_law_parameter_id',options.modular_rate_law_parameter_id,'flag_minimal_output',0,'omit_kegg_ids',options.omit_kegg_ids,'standard_concentration',options.standard_concentration));
   end
   sbtab_document = sbtab_document_add_table(sbtab_document,'Parameter',quantity_table);
 end

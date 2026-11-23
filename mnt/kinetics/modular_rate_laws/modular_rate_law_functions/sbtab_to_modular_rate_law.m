@@ -45,6 +45,10 @@ else
 end
 Compound     = sbtab_table_get_column(sbtab_table,'Compound');
 Reaction     = sbtab_table_get_column(sbtab_table,'Reaction');
+% IDs written with an SBML-style prefix ('3pg_c' -> '_3pg_c', older versions of modular_rate_law_to_sbtab):
+% map them back to the network IDs
+Compound = restore_prefixed_ids(Compound, network.metabolites);
+Reaction = restore_prefixed_ids(Reaction, network.actions);
 compound_ind = label_names(Compound,network.metabolites);
 reaction_ind = label_names(Reaction,network.actions);
 sdm = setdiff(network.metabolites,Compound);
@@ -130,3 +134,13 @@ end
 
 modular_rate_law_haldane(network,kinetics);
 modular_rate_law_haldane_kcat(network,kinetics);
+
+
+% -------------------------------------------------------------------
+
+function ids = restore_prefixed_ids(ids, known)
+% '_3pg_c' -> '3pg_c' if the prefixed ID is unknown and the ID without the prefix is known
+ids = cellstr(ids);
+candidates = regexprep(ids, '^_(?=\d)', '');
+fix = ~ismember(ids, known) & ismember(candidates, known);
+ids(fix) = candidates(fix);

@@ -27,6 +27,26 @@ if has_mnt
   assert(isfield(d.tables, 'Parameter'));
 end
 
+%% IDs starting with a digit: Parameter table IDs match the Reaction and Compound tables
+if has_mnt
+  netd = network_construct(N, [1;1], [1;3], {'3pg_c';'B';'C'}, {'3OAR100';'R2'});
+  netd.kinetics = set_kinetics(netd, 'cs');
+  netd.kinetics.KM(1, 1) = 0.5;
+  [~, d] = evalc('network_to_sbtab(netd, struct(''modular_rate_law_table'', 1, ''adjust_metabolite_ids'', 0))');
+  assert(ismember('3OAR100', sbtab_table_get_column(d.tables.Parameter, 'Reaction')));
+  assert(~ismember('_3OAR100', sbtab_table_get_column(d.tables.Parameter, 'Reaction')));
+  [~, netd2] = evalc('sbtab_to_network(d)');
+  assert(isequal(netd2.actions, netd.actions) && abs(netd2.kinetics.KM(1, 1) - 0.5) < 1e-12);
+  % older files with prefixed IDs in the Parameter table ('_3OAR100') are read as well
+  t = d.tables.Parameter;
+  r = sbtab_table_get_column(t, 'Reaction'); r = regexprep(r, '^(?=\d)', '_');
+  c = sbtab_table_get_column(t, 'Compound'); c = regexprep(c, '^(?=\d)', '_');
+  t = sbtab_table_set_column(t, 'Reaction', r); t = sbtab_table_set_column(t, 'Compound', c);
+  d.tables.Parameter = t;
+  [~, netd3] = evalc('sbtab_to_network(d)');
+  assert(abs(netd3.kinetics.KM(1, 1) - 0.5) < 1e-12);
+end
+
 %% save and load network state
 if has_mnt
   filename = tempname;
