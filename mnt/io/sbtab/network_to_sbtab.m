@@ -128,6 +128,10 @@ reaction_table_attributes = struct('TableID','Reaction','TableType','Reaction','
 if isfield(network, 'biomass_reactions') && ~isempty(network.biomass_reactions)
   reaction_table_attributes.BiomassReactionID = strjoin(cellstr(network.biomass_reactions), ', ');
 end
+% non-enzymatic reactions (diffusion, spontaneous, pseudo reactions): table attribute NonEnzymaticReactionID
+if isfield(network, 'non_enzymatic_reactions') && ~isempty(network.non_enzymatic_reactions)
+  reaction_table_attributes.NonEnzymaticReactionID = strjoin(cellstr(network.non_enzymatic_reactions), ', ');
+end
 reaction_table = sbtab_table_construct(reaction_table_attributes,{'ID','ReactionFormula'},{network.actions,network.formulae});
 
 if isfield(network, 'reaction_names')

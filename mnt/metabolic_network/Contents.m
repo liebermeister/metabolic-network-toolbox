@@ -26,6 +26,10 @@
 %   biomass_reactions  (cell)          IDs (entries of 'actions') of biomass reactions; SBtab: attribute
 %                                      BiomassReactionID of the Reaction table, a comma-separated list
 %                                      (see network_biomass_reactions)
+%   non_enzymatic_reactions (cell)     IDs of reactions without enzyme (diffusion, spontaneous, pseudo
+%                                      reactions; not biomass reactions); SBtab: attribute
+%                                      NonEnzymaticReactionID of the Reaction table (see
+%                                      network_non_enzymatic_reactions)
 %   metabolite_id      (m x 1 cell)    unique identifiers of metabolites
 %   action_id          (n x 1 cell)    unique identifiers of reactions
 %   parameter_id       (cell)          unique identifiers of parameters

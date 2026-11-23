@@ -32,6 +32,12 @@ function [network, kinetic_data] = sbtab_to_network(filename,options)
 % list of reaction IDs, e.g. BiomassReactionID='Biomass_Ecoli_core_w_GAM') is read into the field
 % network.biomass_reactions (cell array of strings; empty if the attribute is missing)
 %
+% Non-enzymatic reactions: the optional attribute NonEnzymaticReactionID of the Reaction table (comma-
+% separated list) declares reactions that the model treats as not catalysed by an enzyme (diffusion,
+% spontaneous reactions, pseudo or lumped reactions such as ATP maintenance): no enzyme, no enzyme cost.
+% It is read into network.non_enzymatic_reactions (see network_non_enzymatic_reactions). Biomass
+% reactions are declared only by BiomassReactionID; they are removed from this list with a warning.
+%
 % OR: instead of a filename, an SBtab data structure can given directly!!
 %
 % OR: if options.one_sbtab_file = 1 has been set, all data are read from one SBtab file (several tables)
@@ -180,7 +186,13 @@ if length(filename_regulator)
   network = sbtab_regulator_table_to_network(network, filename_regulator);
 end
 
-network.biomass_reactions = sbtab_biomass_reactions(network, filename_reactions);
+network.biomass_reactions = sbtab_reaction_list_attribute(network, filename_reactions, 'BiomassReactionID', 'biomass');
+network.non_enzymatic_reactions = sbtab_reaction_list_attribute(network, filename_reactions, 'NonEnzymaticReactionID', 'non-enzymatic');
+is_biomass = ismember(network.non_enzymatic_reactions, network.biomass_reactions);
+if any(is_biomass)
+  warning('sbtab_to_network: biomass reaction(s) %s removed from NonEnzymaticReactionID (biomass reactions are declared by BiomassReactionID only)', strjoin(network.non_enzymatic_reactions(is_biomass), ', '));
+  network.non_enzymatic_reactions = network.non_enzymatic_reactions(~is_biomass);
+end
 
 % compartments (since 2026-11-17): Compound!Location (read by network_build_from_sum_formulae) and table Compartment
 if exist('filename_compartment','var') && ~isempty(filename_compartment)
@@ -318,24 +330,24 @@ network.metabolite_pool_weighting = weighting;
 
 % -------------------------------------------------------------------
 
-function biomass_reactions = sbtab_biomass_reactions(network, reaction_table)
+function reactions = sbtab_reaction_list_attribute(network, reaction_table, attribute, label)
 
-% Reaction IDs from the attribute BiomassReactionID of the Reaction table (cell array, {} if missing)
+% Reaction IDs from a list attribute of the Reaction table, e.g. BiomassReactionID (cell array, {} if missing)
 
-biomass_reactions = {};
+reactions = {};
 if ischar(reaction_table)
   if ~exist(reaction_table, 'file'), return; end
   reaction_table = sbtab_table_load(reaction_table);
 end
-if ~isstruct(reaction_table) || ~isfield(reaction_table, 'attributes') || ~isfield(reaction_table.attributes, 'BiomassReactionID')
+if ~isstruct(reaction_table) || ~isfield(reaction_table, 'attributes') || ~isfield(reaction_table.attributes, attribute)
   return
 end
-value = strtrim(strsplit(reaction_table.attributes.BiomassReactionID, ','));
-biomass_reactions = value(~cellfun(@isempty, value));
-biomass_reactions = biomass_reactions(:);
-unknown = setdiff(biomass_reactions, network.actions);
+value = strtrim(strsplit(reaction_table.attributes.(attribute), ','));
+reactions = value(~cellfun(@isempty, value));
+reactions = reactions(:);
+unknown = setdiff(reactions, network.actions);
 if ~isempty(unknown)
-  warning('sbtab_to_network: biomass reaction(s) %s (table attribute BiomassReactionID) not found in the network', strjoin(unknown, ', '));
+  warning('sbtab_to_network: %s reaction(s) %s (table attribute %s) not found in the network', label, strjoin(unknown, ', '), attribute);
 end
 
 
