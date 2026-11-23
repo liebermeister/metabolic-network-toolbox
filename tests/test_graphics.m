@@ -265,6 +265,25 @@ again = netgraph_read_positions(example_network, layout_file);
 assert(max(abs(again.graphics_par.x(:) - x(:))) < 1e-6);
 assert(isequal(again.graphics_par.fixed(:)', [ones(1,nm+4), 0]));
 
+%% Layout colours: column !Color (hex codes) written by netgraph_layout_table and read by netgraph_read_positions
+assert(isequal(rgb_to_hex(hex_to_rgb({'#ff1493'; 'FFFFFF'})), {'#ff1493'; '#ffffff'}));
+assert(all(isnan(hex_to_rgb({''; 'red'})), 'all'));
+coloured = netgraph_make_graph(example_network);
+coloured.graphics_par.layout_actcolors = nan(nr, 3);
+coloured.graphics_par.layout_actcolors(2,:) = [1 0 0.5];
+coloured.graphics_par.layout_actcolors(5,:) = [0 0 0];
+layout_table = netgraph_layout_table(coloured);
+hex = sbtab_table_get_column(layout_table, 'Color');
+assert(isempty(hex{nm+1}) && strcmp(hex{nm+2}, '#ff0080') && strcmp(hex{nm+5}, '#000000'));
+again = netgraph_read_positions(netgraph_make_graph(example_network), layout_table, [0 0], 0);
+assert(all(isnan(again.graphics_par.layout_metcolors), 'all'));
+assert(max(abs(again.graphics_par.layout_actcolors(2,:) - [1 0 128/255])) < 1e-12);
+assert(all(isnan(again.graphics_par.layout_actcolors([1 3 4],:)), 'all'));
+% without colours: no Color column, no colour fields
+assert(~sbtab_table_has_column(netgraph_layout_table(network), 'Color'));
+plain = netgraph_read_positions(netgraph_make_graph(example_network), netgraph_layout_table(network), [0 0], 0);
+assert(~isfield(plain.graphics_par, 'layout_actcolors'));
+
 % ------------------------------------------------------------------
 % Graphics elements of one kind are drawn as one object (with a tag);
 % each column of XData is one symbol

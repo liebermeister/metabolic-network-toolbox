@@ -7,7 +7,9 @@ function layout_table = netgraph_layout_table(networkG)
 % SBtab table (TableID 'NetworkLayout', TableType 'Position') with the layout of networkG (network for
 % graphics, e.g. from netgraph_make_layout_network), to be stored in an SBtab model file together with
 % the full model (see mnt_save_model_and_state). Columns: !Element (metabolite or reaction ID, adjusted
-% to SBML syntax as in network_to_sbtab), !Position:x, !Position:y, !IsFixed, !IsInvisible.
+% to SBML syntax as in network_to_sbtab), !Position:x, !Position:y, !IsFixed, !IsInvisible, and (if
+% networkG.graphics_par contains layout_metcolors or layout_actcolors, see netgraph_read_positions;
+% since 2026-11-23) !Color (hex code '#rrggbb', empty for elements without colour).
 % Only the elements of networkG are listed; metabolites and reactions of the full model that are not
 % listed (e.g. cofactors) are not shown in network graphics.
 %
@@ -32,7 +34,27 @@ if isfield(networkG.graphics_par,'metinvisible') && isfield(networkG.graphics_pa
   invisible = [column(networkG.graphics_par.metinvisible); column(networkG.graphics_par.actinvisible)];
 end
 
+column_names  = {'Element','Position:x','Position:y','IsFixed','IsInvisible'};
+column_values = {names, column(x(1,:)), column(x(2,:)), double(fixed(:) ~= 0), double(invisible(:) ~= 0)};
+
+% colours (column !Color; since 2026-11-23)
+nm = length(networkG.metabolites); nr = length(networkG.actions);
+colors = nan(nm + nr, 3);
+has_colors = 0;
+if isfield(networkG.graphics_par,'layout_metcolors') && size(networkG.graphics_par.layout_metcolors,1) == nm
+  colors(1:nm,:) = networkG.graphics_par.layout_metcolors; has_colors = 1;
+end
+if isfield(networkG.graphics_par,'layout_actcolors') && size(networkG.graphics_par.layout_actcolors,1) == nr
+  colors(nm+1:end,:) = networkG.graphics_par.layout_actcolors; has_colors = 1;
+end
+if has_colors
+  hex = repmat({''}, nm + nr, 1);
+  ok  = all(isfinite(colors), 2);
+  hex(ok) = rgb_to_hex(colors(ok,:));
+  column_names{end+1}  = 'Color';
+  column_values{end+1} = hex;
+end
+
 layout_table = sbtab_table_construct(struct('TableID','NetworkLayout','TableType','Position', ...
                  'TableName','Network layout for graphics', 'Comment','Elements not listed are not shown'), ...
-                 {'Element','Position:x','Position:y','IsFixed','IsInvisible'}, ...
-                 {names, column(x(1,:)), column(x(2,:)), double(fixed(:) ~= 0), double(invisible(:) ~= 0)});
+                 column_names, column_values);

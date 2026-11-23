@@ -11,6 +11,12 @@ function network = netgraph_read_positions(network, layout_file, offsets, fill_n
 %   'flag_KEGG_ids' match elements (between model and layout file) by KEGG ids (default: 0)
 %   'flag_fixed'    read information about fixed glyph positions from file
 %
+% Optional column !Color (SBtab layout tables; since 2026-11-23): colour of each element as a hex code
+% '#rrggbb' (empty: no colour). The colours are stored in network.graphics_par.layout_metcolors and
+% network.graphics_par.layout_actcolors (one RGB row per metabolite or reaction, NaN: no colour); they are
+% not used by netgraph_draw automatically (pass them, e.g., as option 'actcolors'). Without a Color column,
+% these fields are not set.
+%
 % If flag_KEGG_ids is set:
 % use field 'network.metabolite_KEGGID' (or 'network.Identifiers_kegg_compound') for matching metabolites
 % use argument list 'reaction_KEGG_IDs' or field 'network.reaction_KEGGID' for matching reactions
@@ -25,6 +31,7 @@ x = nan * ones(2,length(network.metabolites)+length(network.actions));
 
 fixed     = zeros(1,length(network.metabolites)+length(network.actions));
 invisible = zeros(1,length(network.metabolites)+length(network.actions));
+colors    = nan(length(network.metabolites)+length(network.actions),3);
 
 if exist('sbtab_version','file')
 
@@ -73,6 +80,13 @@ if exist('sbtab_version','file')
     A{5} = [];
   end
 
+  % colours (column !Color, hex codes '#rrggbb'; since 2026-11-23)
+  if sbtab_table_has_column(sbtab_table,'Color')
+    A{6} = hex_to_rgb(sbtab_table_get_column(sbtab_table,'Color'));
+  else
+    A{6} = [];
+  end
+
 else
   warning('mnt:netgraph:noSBtab', 'SBtab package is not installed; please install it');
   fid = fopen(layout_file);
@@ -80,6 +94,7 @@ else
   fclose(fid);
   A{4} = ones(size(A{2}));
   A{5} = [];
+  A{6} = [];
 
 end
 
@@ -146,6 +161,9 @@ for it_type = 1:2
   if length(A{5})
     invisible(offset+ok) = A{5}(ll(ok));
   end
+  if ~isempty(A{6})
+    colors(offset+ok,:) = A{6}(ll(ok),:);
+  end
 end
 
 if fill_nans
@@ -162,6 +180,10 @@ network.graphics_par.x = x;
 network.graphics_par.fixed     = fixed;
 network.graphics_par.metinvisible = double(invisible(1:length(model_metabolite_names))==1);
 network.graphics_par.actinvisible = double(invisible(length(model_metabolite_names)+1:end)==1);
+if ~isempty(A{6})
+  network.graphics_par.layout_metcolors = colors(1:length(model_metabolite_names),:);
+  network.graphics_par.layout_actcolors = colors(length(model_metabolite_names)+1:end,:);
+end
 
 
 % ------------------------------------------------------------------
