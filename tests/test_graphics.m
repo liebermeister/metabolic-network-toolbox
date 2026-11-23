@@ -79,6 +79,23 @@ netgraph_print_positions(other, filename, [0 0], 'add nonexistent', 0);
 again = netgraph_read_positions(other, filename, [0 0], 1, 0);
 assert(max(abs(again.graphics_par.x(:) - other.graphics_par.x(:))) < 10^-6);
 
+%% netgraph_read_positions with KEGG IDs: compounds in several compartments (same KEGG ID) all get positions
+kegg_network = network;
+kegg_network.metabolite_KEGGID = strcat('C', arrayfun(@(i) sprintf('%05d', i), (1:nm)', 'UniformOutput', false));
+kegg_network.metabolite_KEGGID(1:2) = {'C00009'};      % e.g. pi_c and pi_e
+kegg_network.reaction_KEGGID = strcat('R', arrayfun(@(i) sprintf('%05d', i), (1:nr)', 'UniformOutput', false));
+filename = [tempname '.tsv'];
+cleanup = onCleanup(@() delete(filename));
+fid = fopen(filename, 'w');
+fprintf(fid, '!!SBtab TableID=''Position'' TableType=''Position''\n!Element\t!Element:Identifiers:kegg.compound\t!Position:x\t!Position:y\n');
+for i = 1:nm, fprintf(fid, '%s\t%s\t%g\t%g\n', network.metabolites{i}, kegg_network.metabolite_KEGGID{i}, i, 10*i); end
+for i = 1:nr, fprintf(fid, '%s\t\t%g\t%g\n', kegg_network.reaction_KEGGID{i}, 100+i, 200+i); end
+fclose(fid);
+again = netgraph_read_positions(kegg_network, filename, [0 0], 0, 1);
+x = again.graphics_par.x;
+assert(isequal(x(:,1:nm), [1:nm; 10*(1:nm)]));           % before 2026-11-23: metabolite 2 had no position
+assert(isequal(x(:,nm+(1:nr)), [100+(1:nr); 200+(1:nr)]));
+
 %% netgraph_split_metabolites: network without regulation matrix
 plain = network;
 if isfield(plain,'regulation_matrix'), plain = rmfield(plain,'regulation_matrix'); end

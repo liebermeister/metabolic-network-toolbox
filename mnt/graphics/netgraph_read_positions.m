@@ -128,29 +128,24 @@ if length(unique(model_reaction_names)) < length(model_reaction_names)
 
 end
 
-l1 = label_names(A{1},model_metabolite_names);
-l1(isnan(A{2})) = 0;
-ok = find(l1);
-x(1,l1(ok)) = A{2}(ok)';
-x(2,l1(ok)) = A{3}(ok)';
-ll = label_names(model_metabolite_names,A{1});
-fixed(find(ll)) = A{4}(ll(find(ll)));
-if length(A{5})
-  invisible(find(ll)) = A{5}(ll(find(ll)));
-end
-
-% ---
-
-l1 = label_names(A{1},model_reaction_names);
-l1(isnan(A{2})) = 0;
-ok = find(l1);
-
-x(1,length(network.metabolites)+l1(ok)) = A{2}(ok)';
-x(2,length(network.metabolites)+l1(ok)) = A{3}(ok)';
-ll = label_names(model_reaction_names,A{1});
-fixed(length(network.metabolites)+find(ll)) = A{4}(ll(find(ll)));
-if length(A{5})
-  invisible(length(network.metabolites)+find(ll)) = A{5}(ll(find(ll)));
+% Each model element gets the position of its row in the layout file (model -> file). Before 2026-11-23, the
+% positions were assigned file -> model, so with KEGG IDs (shared by compounds in different compartments, e.g.
+% C00009 for pi_c, pi_p, pi_e) only the first matching model element got a position. If an ID occurs k times
+% in the model and in the file, the elements and rows are paired in order; otherwise all model elements with
+% this ID get the position of the (first) file row.
+nm_model = length(network.metabolites);
+for it_type = 1:2
+  if it_type == 1, model_names = model_metabolite_names; offset = 0;
+  else,            model_names = model_reaction_names;   offset = nm_model; end
+  ll = match_model_to_file(model_names, A{1});
+  ok = find(ll);
+  ok_pos = ok(~isnan(A{2}(ll(ok))));
+  x(1,offset+ok_pos) = A{2}(ll(ok_pos))';
+  x(2,offset+ok_pos) = A{3}(ll(ok_pos))';
+  fixed(offset+ok) = A{4}(ll(ok));
+  if length(A{5})
+    invisible(offset+ok) = A{5}(ll(ok));
+  end
 end
 
 if fill_nans
@@ -212,4 +207,22 @@ end
 
 if ~isempty(missing)
   x(:,missing) = repmat(centre,1,length(missing)) + 0.1 * extent * randn(stream,2,length(missing));
+end
+
+
+% ---------------------------------------------------------------
+
+function ll = match_model_to_file(model_names, file_names)
+% ll(i): row of the layout file for model element i (0: none); repeated IDs are paired in order
+
+model_names = cellfun(@(s) strtrim(char(s)), cellstr(model_names(:)), 'UniformOutput', false);
+file_names  = cellstr(file_names(:));
+ll = zeros(length(model_names),1);
+for i = 1:length(model_names)
+  name = model_names{i};
+  if isempty(name), continue; end
+  rows = find(strcmp(name, file_names));
+  if isempty(rows), continue; end
+  k = sum(strcmp(name, model_names(1:i-1)));   % earlier model elements with this ID
+  ll(i) = rows(min(k+1, length(rows)));
 end
