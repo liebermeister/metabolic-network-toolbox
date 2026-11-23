@@ -26,6 +26,7 @@ function sbtab_document = network_to_sbtab(network, options)
 % c_max                 : maximal concentration vector to be saved
 % c                     : concentration vector to be saved
 % v                     : flux vector to be saved
+% flux_unit             : unit of the fluxes in v (default 'mM/s'), stated in the attribute Unit of table Flux
 % dmu                   : vector of reaction Gibbs free energies (kJ/mol) to be saved
 % keq                   : vector of equilibrium constants to be saved (standard concentration 1 mM)
 % standard_concentration: standard concentration ('1 mM' (default) or '1 M') for the equilibrium constants
@@ -48,7 +49,7 @@ catch err
 end
 
 eval(default('options','struct'));
-options_default = struct('filename',[],'only_reaction_table',0,'modular_rate_law_table',0,'use_sbml_ids',0,'verbose',1,'write_concentrations',1,'write_enzyme_concentrations',1,'save_in_one_file',1, 'modular_rate_law_kinetics', 0, 'modular_rate_law_parameter_id', 0, 'c', [], 'c_min', [], 'c_max', [], 'v', [], 'dmu', [], 'document_name','Model', 'graphics_positions', 1, 'omit_kegg_ids',0,'adjust_metabolite_ids', 1, 'keq',[], 'standard_concentration', '1 mM');
+options_default = struct('filename',[],'only_reaction_table',0,'modular_rate_law_table',0,'use_sbml_ids',0,'verbose',1,'write_concentrations',1,'write_enzyme_concentrations',1,'save_in_one_file',1, 'modular_rate_law_kinetics', 0, 'modular_rate_law_parameter_id', 0, 'c', [], 'c_min', [], 'c_max', [], 'v', [], 'dmu', [], 'document_name','Model', 'graphics_positions', 1, 'omit_kegg_ids',0,'adjust_metabolite_ids', 1, 'keq',[], 'standard_concentration', '1 mM', 'flux_unit', 'mM/s');
 
 options = join_struct(options_default,options);
 
@@ -379,20 +380,20 @@ if length(options.c_min)
 end
 
 if length(options.v)
-  flux_table = sbtab_table_construct(struct('TableID','Flux','TableType','Quantity','TableName','Metabolic flux'),{'QuantityType','Reaction','Value'},{repmat({'rate of reaction'},length(options.v),1),network.actions,options.v,});
+  flux_table = sbtab_table_construct(struct('TableID','Flux','TableType','Quantity','TableName','Metabolic flux','Unit',options.flux_unit),{'QuantityType','Reaction','Value'},{repmat({'rate of reaction'},length(options.v),1),network.actions,options.v,});
   sbtab_document = sbtab_document_add_table(sbtab_document,'Flux',flux_table);
 end
 
 [~, standard_concentration_label] = standard_concentration_in_mM(options.standard_concentration);
 
 if length(options.dmu)
-  delta_g_table = sbtab_table_construct(struct('TableID','ReactionGibbsFreeEnergy','TableType','Quantity','TableName','Reaction Gibbs free Energy','StandardConcentration',standard_concentration_label),{'QuantityType','Reaction','Value'},{repmat({'Gibbs free energy of reaction'},length(options.dmu),1),network.actions,options.dmu,});
+  delta_g_table = sbtab_table_construct(struct('TableID','ReactionGibbsFreeEnergy','TableType','Quantity','TableName','Reaction Gibbs free Energy','Unit','kJ/mol','StandardConcentration',standard_concentration_label),{'QuantityType','Reaction','Value'},{repmat({'Gibbs free energy of reaction'},length(options.dmu),1),network.actions,options.dmu,});
   sbtab_document = sbtab_document_add_table(sbtab_document,'ReactionGibbsFreeEnergy',delta_g_table);
 end
 
 if length(options.keq)
   keq_out = standard_concentration_convert(column(options.keq), 'Keq', network, '1 mM', options.standard_concentration);
-  keq_table = sbtab_table_construct(struct('TableID','EquilibriumConstant','TableType','Quantity','TableName','Equilibrium constant','StandardConcentration',standard_concentration_label),{'QuantityType','Reaction','Value'},{repmat({'equilibrium constant'},length(keq_out),1),network.actions,keq_out,});
+  keq_table = sbtab_table_construct(struct('TableID','EquilibriumConstant','TableType','Quantity','TableName','Equilibrium constant','Unit','dimensionless','StandardConcentration',standard_concentration_label),{'QuantityType','Reaction','Value'},{repmat({'equilibrium constant'},length(keq_out),1),network.actions,keq_out,});
   sbtab_document = sbtab_document_add_table(sbtab_document,'EquilibriumConstant',keq_table);
 end
 

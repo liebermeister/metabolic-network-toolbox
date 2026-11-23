@@ -133,7 +133,7 @@ end
 [conc_factor, unit_found] = sbml_concentration_factor(s);
 if unit_found && conc_factor ~= 1
   c   = conc_factor * c;
-  N = network.N; N(network_find_water(network),:) = 0;   % water: activity 1, not converted
+  N = network.N; N(network_find_water_and_protons(network),:) = 0;   % water (activity 1) and protons (fixed pH): not converted
   m   = full(sum(N, 1))';
   keq = keq .* conc_factor .^ m;
   display(sprintf('- (sbml_network_state_load.m): converting concentrations and equilibrium constants from the substance unit of the file to mM (factor %g)', conc_factor));

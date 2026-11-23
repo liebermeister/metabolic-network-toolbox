@@ -16,7 +16,7 @@ function [sbtab_table, M] = kinetic_data_to_sbtab(kinetic_data, network, table_i
 %
 % In the kinetic_data struct, equilibrium constants and standard Gibbs free energies refer to the
 % standard concentration 1 mM. In the table, they are converted to the standard concentration given
-% (water is not counted), and the table declares it with the attribute StandardConcentration.
+% (water and protons are not counted), and the table declares it with the attribute StandardConcentration.
 %
 % To save the table to a file, use kinetic_data_save. See also: kinetic_data_load
 

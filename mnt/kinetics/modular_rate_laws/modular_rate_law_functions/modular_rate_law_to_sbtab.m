@@ -5,6 +5,7 @@ function quantity_table = modular_rate_law_to_sbtab(network,filename,options)
 % Options and default values:
 %
 %   options.use_sbml_ids = 1;
+%   options.adjust_ids = 1;   % (if use_sbml_ids = 0) make IDs SBML-compatible, e.g. '3pg_c' -> '_3pg_c'
 %   options.write_std = 1;
 %   options.write_all_quantities        = 'no'; // also {'many', 'all', 'only_kinetic'}
 %   options.write_individual_kcat       = 1;
@@ -32,7 +33,7 @@ function quantity_table = modular_rate_law_to_sbtab(network,filename,options)
 
 eval(default('options','struct','filename','[]'));
 
-options_default = struct('use_sbml_ids',1,'write_individual_kcat',1,'write_std',1, 'write_concentrations',1,'write_enzyme_concentrations',1,'write_all_quantities', 'no', 'write_standard_chemical_potential', 1, 'write_chemical_potential', 0, 'write_std_GFE_of_reaction', 0, 'write_reaction_affinity', 0, 'modular_rate_law_parameter_id',0,'document_name','','kinetics_mode', [], 'flag_minimal_output', 0, 'omit_kegg_ids',0, 'standard_concentration', '1 mM');
+options_default = struct('use_sbml_ids',1,'adjust_ids',1,'write_individual_kcat',1,'write_std',1, 'write_concentrations',1,'write_enzyme_concentrations',1,'write_all_quantities', 'no', 'write_standard_chemical_potential', 1, 'write_chemical_potential', 0, 'write_std_GFE_of_reaction', 0, 'write_reaction_affinity', 0, 'modular_rate_law_parameter_id',0,'document_name','','kinetics_mode', [], 'flag_minimal_output', 0, 'omit_kegg_ids',0, 'standard_concentration', '1 mM');
 
 options_default.more_column_names = {};
 options_default.more_column_data  = {};
@@ -151,7 +152,9 @@ if options.use_sbml_ids
 else
   metabolites = network.metabolites;
   reactions   = network.actions;
-  [metabolites,reactions] = network_adjust_names_for_sbml_export(metabolites,reactions);
+  if options.adjust_ids
+    [metabolites,reactions] = network_adjust_names_for_sbml_export(metabolites,reactions);
+  end
 end
 
 if isfield(network, 'metabolite_KEGGID')

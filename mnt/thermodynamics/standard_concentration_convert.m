@@ -14,18 +14,21 @@ function values = standard_concentration_convert(values, quantity, network, from
 %             'dmu'    reaction Gibbs free energies (kJ/mol): do not depend on the standard
 %                      concentration and are returned unchanged
 % network     network structure (fields 'metabolites', 'N' and, optionally, annotations used
-%             to recognise water)
+%             to recognise water and protons)
 % from, to    standard concentrations as text ('1 M', '1 mM', ...; see standard_concentration_in_mM)
-% temperature temperature in K (default 298.15), used for 'dmu0' and 'mu0'
+% temperature temperature in K, used for 'dmu0' and 'mu0' (default []: RT() is used, i.e. the user setting
+%             RT_setting, otherwise R * 298.15 K)
 %
 % With c0 = standard concentration and m = sum of stoichiometric coefficients of a reaction:
 %   Keq(to)  = Keq(from) * (c0_from/c0_to)^m
 %   dmu0(to) = dmu0(from) - RT * m * ln(c0_from/c0_to)
 %   mu0(to)  = mu0(from)  - RT * ln(c0_from/c0_to)
-% Water (recognised by network_find_water) is not counted, since its activity is set to 1.
+% Water and protons (recognised by network_find_water_and_protons) are not counted: water has activity 1,
+% and the proton concentration is fixed by the pH in transformed thermodynamic data (since 2026-11-23;
+% before: water only).
 % Matlab functions in MNT use 1 mM internally.
 
-eval(default('temperature','298.15'));
+eval(default('temperature','[]'));   % [] (default): RT() = user setting RT_setting, else R * 298.15 K
 
 L = log(standard_concentration_in_mM(from) / standard_concentration_in_mM(to));
 
@@ -33,7 +36,7 @@ if L == 0 || strcmp(quantity, 'dmu') || isempty(values)
   return
 end
 
-ind_water = network_find_water(network);
+ind_water = network_find_water_and_protons(network);   % water and protons
 
 switch quantity
   case {'Keq', 'ln Keq', 'dmu0'}

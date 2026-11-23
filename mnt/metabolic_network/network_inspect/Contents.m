@@ -15,6 +15,8 @@
 %   network_find_reactions               - Find the reactions in which metabolites participate
 %   network_find_reactions_by_name
 %   network_find_water                   - Find metabolite index for metabolite 'water' based on possible annotations
+%   network_find_protons                 - Find metabolite indices of protons (H+)
+%   network_find_water_and_protons       - Metabolite indices of water and protons (not counted in standard concentration conversions)
 %   network_gene_data_to_reactions       - Map data referring to genes onto reactions in a model with gene names
 %   network_indices
 %   network_list_allosteric              - List allosteric regulation

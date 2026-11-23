@@ -23,3 +23,5 @@
 %   kinetics_to_kinetic_data  convert a 'kinetics' structure into data
 %   mnt_prior_file            file name of the default prior table
 %   parameter_balancing_prior read a prior table
+%   simple_parameter_balancing complete kinetic constants by a simple rule (given Keq; data by geometric
+%                             means, missing values from prior medians, kcat- from Haldane)

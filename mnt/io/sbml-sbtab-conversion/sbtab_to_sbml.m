@@ -60,7 +60,7 @@ if write_state
   c   = c / f_c;
   v   = v / f_v;
   if ~isempty(keq) && f_c ~= 1
-    N = network.N; N(network_find_water(network),:) = 0;   % water: activity 1, not converted
+    N = network.N; N(network_find_water_and_protons(network),:) = 0;   % water (activity 1) and protons (fixed pH): not converted
     keq = keq(:) .* f_c .^ (- full(sum(N, 1))');
   end
   save_options = rmfield(options, 'metabolite_state');

@@ -867,7 +867,7 @@ end
 c_data_in_mM = standard_concentration_in_mM(standard_concentration);
 
 if c_data_in_mM ~= 1 & (isfield(kinetic_data,'Keq') | isfield(kinetic_data,'dmu0') | isfield(kinetic_data,'mu0'))
-  ind_water = network_find_water(network);
+  ind_water = network_find_water_and_protons(network);   % water and protons are not counted (protons: since 2026-11-23)
   N_for_dissolved_compounds = network.N;
   N_for_dissolved_compounds(ind_water,:) = 0;
   molecularity_mismatch = full(sum(N_for_dissolved_compounds,1));
@@ -890,7 +890,7 @@ if c_data_in_mM ~= 1 & (isfield(kinetic_data,'Keq') | isfield(kinetic_data,'dmu0
     kinetic_data.dmu0.upper    = kinetic_data.dmu0.upper    - RT * log(keq_factor);
   end
   if isfield(kinetic_data,'mu0')
-    % mu0 (1 mM) = mu0 (data file) - RT * ln(c_data / 1 mM); water is not converted
+    % mu0 (1 mM) = mu0 (data file) - RT * ln(c_data / 1 mM); water and protons are not converted
     mu0_shift = - RT * log(c_data_in_mM) * ones(length(network.metabolites),1);
     mu0_shift(ind_water) = 0;
     kinetic_data.mu0.median   = kinetic_data.mu0.median   + mu0_shift;
