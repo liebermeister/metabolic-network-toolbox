@@ -65,7 +65,7 @@ assert(ok);                                            % keq without fluxes and 
 sbml = sbml_network_state_save(network, c, v, [], [], struct('concentration_unit', 'uM', 'time_unit', 'min', 'verbose', 0));
 warning('off'); [~, c3, v3, dmu3, keq3] = sbml_network_state_load(sbml); warning('on');
 assert(isempty(dmu3) && isempty(keq3));
-assert(max(abs(c3 - 0.001 * c)) < 1e-15 && max(abs(v3 - v)) < 1e-12);   % values written as uM, returned in mM
+assert(max(abs(c3 - 0.001 * c)) < 1e-15 && max(abs(v3 - v / 60000)) < 1e-12);   % values written as uM and uM/min, returned in mM and mM/s (fluxes converted since 2026-11-28)
 
 %% file in M: concentrations returned in mM, equilibrium constants converted to 1 mM
 sbml = sbml_network_state_save(network, c, v, [], [], struct('concentration_unit', 'M', 'verbose', 0), keq);

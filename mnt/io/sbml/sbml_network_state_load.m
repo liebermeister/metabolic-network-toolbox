@@ -25,9 +25,9 @@ function [network, c, v, dmu, keq, theta, units] = sbml_network_state_load(filen
 % Missing values are NaN. Concentrations and equilibrium constants are converted to mM (Keq: standard
 % concentration 1 mM) from the substance unit declared in the file (unit definition of the model's
 % substanceUnits, kind 'mole'); without such a declaration, mM is assumed (with a warning). Fluxes are
-% converted to mM/s with the same substance unit and the model's timeUnits ('second', or a unit definition of
-% kind 'second', e.g. minute or hour; since 2026-11-28, before fluxes were returned as stored); Gibbs free energies
-% are returned as stored (kJ/mol).
+% Fluxes are converted to mM/s from the unit of the local parameters reference_flux (sbml_flux_factor; since
+% 2026-11-28, before only sbml_to_sbtab converted them); without a unit, mM/s is assumed (with a warning). Gibbs free
+% energies are returned as stored (kJ/mol).
 % units (since 2026-11-28): the units declared in the file (struct with fields concentration, flux,
 % keq_standard_concentration; '' if not declared, e.g. for callers that require declared units)
 %
@@ -142,17 +142,24 @@ if unit_found && conc_factor ~= 1
   keq = keq .* conc_factor .^ m;
   display(sprintf('- (sbml_network_state_load.m): converting concentrations and equilibrium constants from the substance unit of the file to mM (factor %g)', conc_factor));
 end
-[t_factor, time_found] = sbml_time_factor(s);
-if unit_found && time_found && conc_factor / t_factor ~= 1
-  v = conc_factor / t_factor * v;
-  display(sprintf('- (sbml_network_state_load.m): converting fluxes from the units of the file to mM/s (factor %g)', conc_factor / t_factor));
+f_v = sbml_flux_factor(s);
+if ~isfinite(f_v)
+  error('sbml_network_state_load: unknown or inconsistent unit of the fluxes (local parameters reference_flux)');
+end
+if f_v ~= 1
+  v = f_v * v;
+  display(sprintf('- (sbml_network_state_load.m): converting fluxes from the unit of the file to mM/s (factor %g)', f_v));
+end
+flux_unit_found = flux_unit_declared(s);
+if ~flux_unit_found && any(isfinite(v))
+  warning('sbml_network_state_load:units', 'SBML file without flux unit (local parameters reference_flux): fluxes are assumed to be in mM/s');
 end
 units = struct('concentration', '', 'flux', '', 'keq_standard_concentration', '');
 if unit_found
   units.concentration = sprintf('%g mM', 1 / conc_factor);
   units.keq_standard_concentration = units.concentration;
-  if time_found, units.flux = sprintf('%g mM/s', t_factor / conc_factor); end
 end
+if flux_unit_found, units.flux = sprintf('%g mM/s', 1 / f_v); end
 if ~unit_found && (any(isfinite(c)) || any(isfinite(keq)))
   warning('sbml_network_state_load:units', 'SBML file without substance unit definition: concentrations and equilibrium constants are assumed to be in mM (standard concentration 1 mM)');
 end
@@ -239,18 +246,20 @@ found = 1;
 
 % -------------------------------------------------------------
 
-function [f, found] = sbml_time_factor(s)
-% time unit of the model in seconds (f = 60 for minutes); found = 0 if the model declares no time unit
+function found = flux_unit_declared(s)
+% true if all local parameters reference_flux have a unit
 
-f = 1; found = 0;
-if ~isfield(s, 'timeUnits') || isempty(s.timeUnits), return; end
-if strcmp(s.timeUnits, 'second'), found = 1; return; end
-if ~isfield(s, 'unitDefinition') || isempty(s.unitDefinition), return; end
-k = find(strcmp({s.unitDefinition.id}, s.timeUnits));
-if isempty(k), return; end
-u = s.unitDefinition(k(1)).unit;
-if numel(u) ~= 1 || ~strcmp(u.kind, 'second') || u.exponent ~= 1
-  error('SBML time unit ''%s'' not supported (expected a unit of kind second with exponent 1)', s.timeUnits);
+found = false; n = 0;
+for it = 1:length(s.reaction)
+  if ~isfield(s.reaction(it), 'kineticLaw') || isempty(s.reaction(it).kineticLaw), continue; end
+  kl = s.reaction(it).kineticLaw;
+  lp = [];
+  if isfield(kl, 'localParameter'), lp = kl.localParameter; elseif isfield(kl, 'parameter'), lp = kl.parameter; end
+  for itt = 1:length(lp)
+    if strcmp(lp(itt).id, 'reference_flux')
+      if ~isfield(lp(itt), 'units') || isempty(lp(itt).units), return; end
+      n = n + 1;
+    end
+  end
 end
-mult = 1; if isfield(u, 'multiplier') && ~isempty(u.multiplier), mult = double(u.multiplier); end
-f = mult * 10^double(u.scale); found = 1;   % TranslateSBML returns integer scales
+found = n > 0;
