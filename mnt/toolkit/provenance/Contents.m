@@ -13,7 +13,7 @@
 % files are documented by hand. Check all files, trace a file down to the original data, and list
 % the scripts in the order to run them with the Python command line tool of the SBtab toolkit:
 %
-%   sbtab-toolkit provenance check DIR  |  trace FILE  |  order DIR     (option --root mnt=PATH)
+%   modeling-toolkit provenance check DIR  |  trace FILE  |  order DIR     (option --root mnt=PATH)
 %
 % Full description with examples: SBtab specification (1.1, 1.2), section "The SBtab toolkit",
 % subsection "Provenance".

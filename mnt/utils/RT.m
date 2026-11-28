@@ -8,7 +8,7 @@ function result = RT(temperature)
 %              without argument: the value set with RT_setting (user option, e.g. from a workflow
 %              Config table), otherwise R * 298.15 K
 %
-% R = 0.0083144626 kJ/(mol K) (ncsp_constants; same value as in the Python tools: sbtab-toolkit,
+% R = 0.0083144626 kJ/(mol K) (ncsp_constants; same value as in the Python tools: modeling-toolkit,
 % parameter balancing)
 %
 % See also RT_setting, ncsp_constants

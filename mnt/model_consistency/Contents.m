@@ -1,6 +1,6 @@
 % Consistency checks of models with kinetic data and metabolic states
 %
-% Wrapper (the same series of checks as the Python command 'sbtab-toolkit check-model-consistency')
+% Wrapper (the same series of checks as the Python command 'modeling-toolkit check-model-consistency')
 %   mnt_check_model_consistency   - Run all checks for which data are available; Markdown report and warnings
 %
 % Elementary checks (used by the wrapper and by older check functions, see below)

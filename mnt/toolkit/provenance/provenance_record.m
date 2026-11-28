@@ -7,7 +7,7 @@ function provenance_record(files, made_by, inputs, options)
 % Adds a row to the file PROVENANCE.tsv in the folder of the files (created if missing); an existing
 % row for the same files is replaced. Convention: SBtab specification, section "The SBtab toolkit",
 % subsection "Provenance" (and 'help provenance'). Checking, tracing, regeneration order: command
-% "sbtab-toolkit provenance check|trace|order" of the Python package sbtab-toolkit.
+% "modeling-toolkit provenance check|trace|order" of the Python package modeling-toolkit.
 %
 %   files     file name (full path) or cell array of file names, all in the same folder
 %   made_by   script that wrote the files (full path; usually [mfilename('fullpath') '.m']), or '' (default)
@@ -58,7 +58,7 @@ row = cellfun(@(x) strrep(strrep(x, sprintf('\t'), ' '), sprintf('\n'), ' '), ro
 % read existing file, replace or append the row
 prov_file = fullfile(folder, 'PROVENANCE.tsv');
 header = {'!!!SBtab Document=''Provenance'' SBtabVersion=''1.1''', ...
-          '!!SBtab TableID=''Provenance'' TableType=''Provenance'' TableName=''Provenance of the files in this folder'' Convention=''sbtab-toolkit provenance''', ...
+          '!!SBtab TableID=''Provenance'' TableType=''Provenance'' TableName=''Provenance of the files in this folder'' Convention=''modeling-toolkit provenance''', ...
           strjoin({'!File', '!Kind', '!MadeBy', '!Inputs', '!Source', '!Date', '!Comment'}, sprintf('\t'))};
 lines = {};
 if exist(prov_file, 'file')

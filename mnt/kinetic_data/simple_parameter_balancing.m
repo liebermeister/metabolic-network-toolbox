@@ -56,7 +56,7 @@ function [kinetics, info, parameter_table] = simple_parameter_balancing(network,
 %                    modular_rate_law_to_sbtab) with attribute Method='simple-parameter-balancing'
 %
 % See also: kinetic_data_load, parameter_balancing_prior, modular_rate_law_to_sbtab;
-% Python version: sbtab-toolkit simple-parameter-balancing
+% Python version: modeling-toolkit simple-parameter-balancing
 
 eval(default('options', 'struct'));
 

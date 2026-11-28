@@ -10,7 +10,7 @@ function ind = network_find_water_and_protons(network)
 % (Keq', dmu0'; e.g. from eQuilibrator). Since 2026-11-23 (before: water only).
 %
 % Better still, models for kinetic and thermodynamic calculations do not contain water and protons
-% at all (sbtab-toolkit streamline, option --remove-water-protons).
+% at all (modeling-toolkit streamline, option --remove-water-protons).
 %
 % See also network_find_water, network_find_protons, standard_concentration_convert
 

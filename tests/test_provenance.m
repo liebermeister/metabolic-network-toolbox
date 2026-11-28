@@ -1,7 +1,7 @@
 function tests = test_provenance
 
-% Tests for provenance_record (mnt/toolkit/provenance); if the command sbtab-toolkit (Python) is
-% installed, also for "sbtab-toolkit provenance check / trace / order" on the files written
+% Tests for provenance_record (mnt/toolkit/provenance); if the command modeling-toolkit (Python) is
+% installed, also for "modeling-toolkit provenance check / trace / order" on the files written
 
 setup_test_path();
 tests = functiontests(localfunctions);
@@ -32,18 +32,18 @@ t = fileread(fullfile(d, 'data', 'PROVENANCE.tsv'));
 verifyTrue(testCase, contains(t, sprintf('raw.xlsx\toriginal\t\t\tSmith et al. (2015), supplement S2')));
 verifyError(testCase, @() provenance_record(fullfile(d, 'data', 'raw.xlsx'), '', [], struct('kind', 'unknown')), ?MException);
 
-% sbtab-toolkit provenance (only if the command is installed)
-[status, ~] = system('sbtab-toolkit --version');
+% modeling-toolkit provenance (only if the command is installed)
+[status, ~] = system('modeling-toolkit --version');
 if status ~= 0
-  disp('sbtab-toolkit not found: command line checks skipped');
+  disp('modeling-toolkit not found: command line checks skipped');
   return
 end
-[status, out] = system(sprintf('sbtab-toolkit provenance check "%s"', d));
+[status, out] = system(sprintf('modeling-toolkit provenance check "%s"', d));
 verifyEqual(testCase, status, 0, out);
-[~, out] = system(sprintf('cd "%s" && sbtab-toolkit provenance trace model/Final.tsv', d));
+[~, out] = system(sprintf('cd "%s" && modeling-toolkit provenance trace model/Final.tsv', d));
 verifyTrue(testCase, contains(out, 'data/raw.xlsx  [original') && contains(out, 'source: Smith et al.'), out);
-[~, out] = system(sprintf('cd "%s" && sbtab-toolkit provenance order model', d));
+[~, out] = system(sprintf('cd "%s" && modeling-toolkit provenance order model', d));
 verifyTrue(testCase, contains(out, '1. code/build.m'), out);
 fclose(fopen(fullfile(d, 'model', 'Other.tsv'), 'w'));
-[status, out] = system(sprintf('sbtab-toolkit provenance check "%s"', d));
+[status, out] = system(sprintf('modeling-toolkit provenance check "%s"', d));
 verifyTrue(testCase, status == 1 && contains(out, 'no provenance: model/Other.tsv'), out);

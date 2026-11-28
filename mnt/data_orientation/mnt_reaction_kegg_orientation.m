@@ -32,8 +32,8 @@ function [orientation, method, info] = mnt_reaction_kegg_orientation(network, op
 %                          !ID and !Equation (KEGG reaction equations with KEGG compound IDs).
 %                          Default: the file kegg_reaction_equations.tsv in the folder of this
 %                          function, and the annotation cache of the SBtab toolkit
-%                          (~/.cache/sbtab-toolkit/annotation-data/kegg_reaction_equations.tsv,
-%                          or $SBTAB_TOOLKIT_CACHE/annotation-data/...), if it exists
+%                          (~/.cache/modeling-toolkit/annotation-data/kegg_reaction_equations.tsv,
+%                          or $MODELING_TOOLKIT_CACHE/annotation-data/...), if it exists
 %     .use_formula         (default 1) use the reaction formulas (step 1)
 %     .use_annotation      (default 1) use the stated orientations (step 2) if the formula does
 %                          not decide
@@ -149,8 +149,8 @@ persistent cache
 
 if isempty(files)
   files = {fullfile(fileparts(mfilename('fullpath')), 'kegg_reaction_equations.tsv')};
-  cache_dir = getenv('SBTAB_TOOLKIT_CACHE');
-  if isempty(cache_dir), cache_dir = fullfile(char(java.lang.System.getProperty('user.home')), '.cache', 'sbtab-toolkit'); end
+  cache_dir = getenv('MODELING_TOOLKIT_CACHE');
+  if isempty(cache_dir), cache_dir = fullfile(char(java.lang.System.getProperty('user.home')), '.cache', 'modeling-toolkit'); end
   toolkit_file = fullfile(cache_dir, 'annotation-data', 'kegg_reaction_equations.tsv');
   if exist(toolkit_file, 'file'), files = [{toolkit_file}, files]; end
 end

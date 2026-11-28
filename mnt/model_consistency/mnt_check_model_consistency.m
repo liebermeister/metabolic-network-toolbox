@@ -3,7 +3,7 @@ function [checks, report] = mnt_check_model_consistency(network, state, options)
 % [checks, report] = mnt_check_model_consistency(network, state, options)
 %
 % Consistency checks of a model with kinetic data and/or a metabolic state: the same series of checks as the
-% Python command 'sbtab-toolkit check-model-consistency' (modeling-tools-toolkit). Each check is run if the data
+% Python command 'modeling-toolkit check-model-consistency' (modeling-toolkit). Each check is run if the data
 % suffice; warnings are printed for issues, and a Markdown report is returned (and written to
 % options.report_file if given).
 %
