@@ -61,6 +61,29 @@ if has_sbtab
   assert(abs(km(1,2) - 0.03) < 1e-12);
   assert(abs(km(1,3) - 0.5) < 1e-12);
 
+  %% units given as !Unit columns (no table attribute Unit): converted, and reported in the output units
+  f5 = fullfile(d, 'state_unit_columns.tsv');
+  fid = fopen(f5, 'w');
+  fprintf(fid, '!!!SBtab Document=''Model'' SBtabVersion=''1.1''\n\n');
+  fprintf(fid, '!!SBtab TableID=''Reaction'' TableType=''Reaction''\n!ID\t!ReactionFormula\nR1\tA + B <=> C\n\n');
+  fprintf(fid, '!!SBtab TableID=''Compound'' TableType=''Compound''\n!ID\t!Name\nA\tA\nB\tB\nC\tC\n\n');
+  fprintf(fid, '!!SBtab TableID=''MetaboliteConcentration'' TableType=''Quantity''\n!QuantityType\t!Metabolite\t!Value\t!Unit\n');
+  fprintf(fid, 'concentration\tA\t1000\tuM\nconcentration\tB\t2000\tuM\nconcentration\tC\t3000\tuM\n\n');
+  fprintf(fid, '!!SBtab TableID=''Flux'' TableType=''Quantity''\n!QuantityType\t!Reaction\t!Value\t!Unit\n');
+  fprintf(fid, 'rate of reaction\tR1\t30\tmM/min\n');
+  fclose(fid);
+  txt5 = fileread(f5);
+  [~, c5, v5, ~, ~, ~, units5] = sbtab_network_state_load(f5);
+  assert(max(abs(c5 - [1; 2; 3])) < 1e-12);
+  assert(abs(v5 - 0.5) < 1e-12);
+  assert(strcmp(units5.concentration, 'uM') && strcmp(units5.flux, 'mM/min'));
+
+  %% different units within one Unit column give an error
+  txt6 = strrep(txt5, sprintf('3000\tuM'), sprintf('3\tmM'));
+  f6 = fullfile(d, 'state_mixed_units.tsv'); fid = fopen(f6, 'w'); fprintf(fid, '%s', txt6); fclose(fid);
+  failed = 0; try, sbtab_network_state_load(f6); catch, failed = 1; end
+  assert(failed == 1);
+
   rmdir(d, 's');
 end
 

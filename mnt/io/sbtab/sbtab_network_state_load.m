@@ -38,9 +38,9 @@ if any(strcmp('MetaboliteConcentration', table_names))
   if isfield(c_table_attributes,'Unit'),
     c_unit = c_table_attributes.Unit;
   elseif isfield(sbtab_c,'Unit')
-    units = unique(sbtab_c.Unit(ll(ll~=0)));
-    if length(units) > 1, error('Different concentration units in table MetaboliteConcentration: %s', strjoin(column(units)', ', ')); end
-    if length(units), c_unit = units{1}; end
+    col_units = setdiff(unique(sbtab_c.Unit(ll(ll~=0))), {''});
+    if length(col_units) > 1, error('Different concentration units in table MetaboliteConcentration: %s', strjoin(column(col_units)', ', ')); end
+    if length(col_units), c_unit = col_units{1}; end
   end
   units.concentration = c_unit;
   if ~isempty(c_unit)
@@ -62,9 +62,9 @@ if any(strcmp('Flux', table_names))
   if isfield(v_table_attributes,'Unit'),
     v_unit = v_table_attributes.Unit;
   elseif isfield(sbtab_v,'Unit')
-    units = setdiff(unique(sbtab_v.Unit(ll(ll~=0))), {''});
-    if length(units) > 1, error('Different flux units in table Flux: %s', strjoin(column(units)', ', ')); end
-    if length(units), v_unit = units{1}; end
+    col_units = setdiff(unique(sbtab_v.Unit(ll(ll~=0))), {''});
+    if length(col_units) > 1, error('Different flux units in table Flux: %s', strjoin(column(col_units)', ', ')); end
+    if length(col_units), v_unit = col_units{1}; end
   end
   units.flux = v_unit;
   if ~isempty(v_unit)
