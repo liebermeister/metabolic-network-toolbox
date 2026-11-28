@@ -20,6 +20,7 @@
 % Draw networks
 %   netgraph_draw                  draw a network (all display options are listed here)
 %   netgraph_concentrations        draw a network with metabolite levels and fluxes
+%   netgraph_metabolite_curves     draw a network with metabolite time courses (small curves next to the metabolites)
 %   netgraph_fluxes                draw a network with fluxes
 %   netgraph_regulation            draw a network with regulation arrows (from network.kinetics)
 %   netgraph_draw_simple           draw nodes and lines only

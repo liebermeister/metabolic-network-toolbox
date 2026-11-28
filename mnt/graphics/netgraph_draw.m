@@ -79,6 +79,25 @@
 % regulationstyle {'normal',fixed'} 'fixed' plot all symbols in the same size
 % rlinecolor
 %
+%METABOLITE TIME COURSES (small curves next to the metabolite symbols; see also netgraph_metabolite_curves)
+% metcurves          matrix (metabolites x time points), e.g. log2 fold changes; rows without finite values
+%                    are not shown (default []). Rows refer to the metabolites of the values (like metvalues),
+%                    mapped to the graph by graphics_par.metabolite_mapping
+% metcurves_t        time points (default 1:number of columns)
+% metcurves_baseline reference value, shown as a thin grey line; the area between curve and baseline is
+%                    filled (default 0, e.g. for log fold changes; 1 for fold changes)
+% metcurves_scale    'common' (default): all curves on the same scale, symmetric around the baseline
+%                    (largest deviation of all shown curves); 'individual': each curve on its own scale
+%                    (shows the shapes, not the sizes of the changes)
+% metcurves_range    [ymin ymax] common value range (overrides metcurves_scale)
+% metcurves_size     [width height] of the curve boxes (default [0.07 0.035])
+% metcurves_offset   [dx dy] centre of a curve box relative to its metabolite (default: below the name label)
+% metcurves_colors   line colours: one rgb row, or one row per metabolite (default: red for curves ending
+%                    above the baseline, blue for curves ending below)
+% metcurves_fill     (flag, default 1) fill the area between curve and baseline (light colours)
+% metcurves_box      (flag, default 1) white box with a thin grey frame behind each curve (hides lines below)
+% metcurves_linewidth (default 1.5)
+%
 %TEXT ITEMS
 % chop_names     (length)
 % split_names (length)
@@ -132,7 +151,7 @@ n_act = length(network.actions);
 x     = p.x;
 
 % sizes are given for a layout of size 1; scale them to the size of the actual layout
-size_fields = {'squaresize','arrowsize','text_offset','value_text_offset','circle_shift','shade_long_lines'};
+size_fields = {'squaresize','arrowsize','text_offset','value_text_offset','circle_shift','shade_long_lines','metcurves_size','metcurves_offset'};
 unscaled = struct;
 for it = 1:length(size_fields)
   unscaled.(size_fields{it}) = p.(size_fields{it});
@@ -421,6 +440,14 @@ if p.arrowprintvalues
 end
 
 % ---------------------------------------------------
+% metabolite time courses (small curves next to the metabolites)
+
+curve_corners = zeros(2,0);
+if ~isempty(p.metcurves)
+  curve_corners = draw_metabolite_curves(ax, p, x, n_met);
+end
+
+% ---------------------------------------------------
 % general layout
 
 set(ax,'YDir',p.YDir);
@@ -430,7 +457,7 @@ daspect(ax,[1 1 1]);
 if ~isempty(p.figure_axis)
   axis(ax,p.figure_axis);
 else
-  set_axis_limits(ax, x(:,[p.metindshow, n_met+p.actindshow]), p.squaresize, had_content);
+  set_axis_limits(ax, [x(:,[p.metindshow, n_met+p.actindshow]), curve_corners], p.squaresize, had_content);
 end
 
 if p.colorbar
@@ -462,6 +489,81 @@ end
 
 % =================================================================
 % Drawing functions
+
+function corners = draw_metabolite_curves(ax, p, x, n_met)
+
+  % small curves (time courses p.metcurves) next to the shown metabolites; returns the corners of the
+  % curve boxes (for the axis limits)
+
+  corners = zeros(2,0);
+  V = p.metcurves;
+  n_t = size(V,2);
+  if size(V,1) ~= n_met
+    error('mnt:netgraph:metcurves', 'metcurves must have one row per metabolite (%d rows)', n_met);
+  end
+  t = p.metcurves_t;
+  if isempty(t), t = 1:n_t; end
+  t = t(:)';
+  if numel(t) ~= n_t, error('mnt:netgraph:metcurves', 'metcurves_t must have one value per column of metcurves'); end
+  ind = p.metindshow(any(isfinite(V(p.metindshow,:)), 2)');
+  if isempty(ind), return; end
+
+  b = p.metcurves_baseline;
+  w = p.metcurves_size(1);
+  h = p.metcurves_size(2);
+  s = 1; if strcmp(p.YDir, 'reverse'), s = -1; end      % direction of 'up' in data units
+  offset = p.metcurves_offset;
+  if isempty(offset)
+    % below the name label, starting at the same x position
+    offset = [p.text_offset(1) + 0.5 * w, -s * (0.5 * p.squaresize + 0.5 * h)];
+  end
+
+  % value ranges (half widths M around the baseline)
+  dev = abs(V(ind,:) - b);
+  if ~isempty(p.metcurves_range)
+    lo = p.metcurves_range(1) * ones(numel(ind),1); hi = p.metcurves_range(2) * ones(numel(ind),1);
+  else
+    switch p.metcurves_scale
+      case 'common',     M = max(dev(:)) * ones(numel(ind),1);
+      case 'individual', M = max(dev, [], 2);
+      otherwise, error('mnt:netgraph:metcurves', 'metcurves_scale must be ''common'' or ''individual''');
+    end
+    M(~(M > 0)) = 1;
+    lo = b - M; hi = b + M;
+  end
+
+  colors = p.metcurves_colors;
+  t_rel = (t - min(t)) / max(max(t) - min(t), eps);
+  for k = 1:numel(ind)
+    i = ind(k);
+    ok = isfinite(V(i,:));
+    v  = min(max(V(i,ok), lo(k)), hi(k));
+    cx = x(1,i) + offset(1);
+    cy = x(2,i) + offset(2);
+    X  = cx - w/2 + w * t_rel(ok);
+    Y  = cy + s * h * ((v - lo(k)) / (hi(k) - lo(k)) - 0.5);
+    Yb = cy + s * h * ((min(max(b, lo(k)), hi(k)) - lo(k)) / (hi(k) - lo(k)) - 0.5);
+    if isempty(colors)
+      last = V(i, find(ok, 1, 'last'));
+      if last >= b, col = [0.85 0.1 0.1]; else, col = [0.1 0.3 0.85]; end
+    elseif size(colors,1) == 1
+      col = colors;
+    else
+      col = colors(i,:);
+    end
+    if p.metcurves_box
+      patch(ax, cx + w/2 * [-1 1 1 -1], cy + h/2 * [-1 -1 1 1], [1 1 1], 'EdgeColor', [.75 .75 .75], 'LineWidth', 0.5, 'Tag', 'netgraph_metcurves_box');
+    end
+    line(ax, cx + w/2 * [-1 1], Yb * [1 1], 'Color', [.6 .6 .6], 'LineWidth', 0.5, 'Tag', 'netgraph_metcurves_baseline');
+    if p.metcurves_fill && numel(X) > 1
+      patch(ax, [X, fliplr(X)], [Y, Yb * ones(size(Y))], col, 'FaceAlpha', 0.25, 'EdgeColor', 'none', 'Tag', 'netgraph_metcurves_fill');
+    end
+    line(ax, X, Y, 'Color', col, 'LineWidth', p.metcurves_linewidth, 'Tag', 'netgraph_metcurves');
+    corners = [corners, [cx - w/2, cx + w/2; cy - h/2, cy + h/2]]; %#ok<AGROW>
+  end
+
+
+  % -----------------------------------------------------------------
 
 function draw_lines(ax, lines, color, width, tag)
 
@@ -897,6 +999,17 @@ function p = netgraph_draw_set_parameters(network,vararg)
       'flag_edges', 1, ...
       'flag_triangle_edges', 0, ...
       'canvas', [],...
+      'metcurves', [], ...
+      'metcurves_t', [], ...
+      'metcurves_baseline', 0, ...
+      'metcurves_scale', 'common', ...
+      'metcurves_range', [], ...
+      'metcurves_size', [0.07 0.035], ...
+      'metcurves_offset', [], ...
+      'metcurves_colors', [], ...
+      'metcurves_fill', 1, ...
+      'metcurves_box', 1, ...
+      'metcurves_linewidth', 1.5, ...
       'scale_sizes', 1, ...
       'shade_long_lines', [], ...
       'shade_cofactor_lines', []);
@@ -967,6 +1080,10 @@ function p = netgraph_draw_set_parameters(network,vararg)
     if p.show_regulationvalues
       p.regulationvalues     = p.regulationvalues(:,p.metabolite_mapping);
       p.regulationvalues_std = p.regulationvalues_std(:,p.metabolite_mapping);
+    end
+    if ~isempty(p.metcurves)
+      p.metcurves = p.metcurves(p.metabolite_mapping,:);
+      if size(p.metcurves_colors,1) > 1, p.metcurves_colors = p.metcurves_colors(p.metabolite_mapping,:); end
     end
   end
 

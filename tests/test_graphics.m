@@ -9,6 +9,21 @@ fig = figure('Visible','off'); cleanup = onCleanup(@() close(fig));
 netgraph_draw(network);
 assert(~isempty(findobj(gca,'Type','line')));
 
+%% netgraph_draw: metabolite time courses as small curves (option metcurves, netgraph_metabolite_curves)
+fig = figure('Visible','off'); cleanup = onCleanup(@() close(fig));
+t = 0:10; V = (1:nm)' * sin(t/3); V(2,:) = nan;
+netgraph_metabolite_curves(network, t, V, 'arrowstyle', 'none');
+h = findobj(gca, 'Tag', 'netgraph_metcurves');
+assert(numel(h) == nm - 1);                                    % row of nan values not shown
+assert(numel(findobj(gca, 'Tag', 'netgraph_metcurves_fill')) == nm - 1);
+y_extent = arrayfun(@(l) max(l.YData) - min(l.YData), h);
+assert(max(y_extent) > min(y_extent));                          % common scale: larger changes, larger curves
+clf; netgraph_draw(network, 'metcurves', V, 'metcurves_t', t, 'metcurves_scale', 'individual', 'metcurves_box', 0);
+h = findobj(gca, 'Tag', 'netgraph_metcurves');
+y_extent = arrayfun(@(l) max(l.YData) - min(l.YData), h);
+assert(max(y_extent) - min(y_extent) < 1e-10 * max(y_extent));  % individual scales: same size
+assert(isempty(findobj(gca, 'Tag', 'netgraph_metcurves_box')));
+
 %% netgraph_draw: curved lines, with and without arrows
 fig = figure('Visible','off'); cleanup = onCleanup(@() close(fig));
 netgraph_draw(network, struct('straightlines',0,'arrowstyle','directions'));
