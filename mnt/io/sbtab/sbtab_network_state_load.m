@@ -11,20 +11,25 @@ function [network,c,v,dmu,keq,theta,units] = sbtab_network_state_load(filename)
 % Equilibrium constants are converted to the standard concentration 1 mM, from the standard concentration
 % declared in the table EquilibriumConstant (table attribute StandardConcentration; if missing, an error is raised).
 % Concentrations are converted to mM, from the unit given by the table attribute Unit or the column Unit of the
-% table MetaboliteConcentration (if neither is given, mM is assumed). Fluxes are converted to mM/s,
+% table MetaboliteConcentration (if neither is given, mM is assumed, with a warning). Fluxes are converted to mM/s,
 % from the unit given by the table attribute Unit or the column Unit of the table Flux (e.g. 'uM/min';
-% if neither is given, mM/s is assumed).
+% if neither is given, mM/s is assumed, with a warning). Gibbs free energies of reaction are converted to kJ/mol
+% (table attribute or column Unit; e.g. 'J/mol' or 'kcal/mol'; if neither is given, kJ/mol is assumed, with a
+% warning). Unknown units and different units within one Unit column give an error.
 % units (since 2026-11-28): the units declared in the file, before conversion (struct with fields concentration,
-% flux, keq_standard_concentration; '' if not declared), e.g. for callers that require declared units
+% flux, dmu (energy unit), keq_standard_concentration; '' if not declared), e.g. for callers that require declared units
 % Water is kept in the stoichiometric matrix (unlike in sbtab_to_network, whose default is to
 % remove it), since the state (concentrations, Gibbs free energies, equilibrium constants) refers
 % to the reaction formulas as written in the file.
 
 sbtab = sbtab_get(filename);
-units = struct('concentration', '', 'flux', '', 'keq_standard_concentration', '');
+units = struct('concentration', '', 'flux', '', 'dmu', '', 'keq_standard_concentration', '');
 
 network = sbtab_to_network(sbtab, struct('omit_water',0));
 table_names = sbtab_document_get_table_names(sbtab);
+for tn = column(intersect({'MetaboliteConcentration','Flux','ReactionGibbsFreeEnergy','EquilibriumConstant'}, table_names))'
+  sbtab_table_check_linear_scale(sbtab_document_get_table(sbtab, tn{1}), ['table ' tn{1}]);
+end
 
 c = nan(length(network.metabolites),1);
 if any(strcmp('MetaboliteConcentration', table_names))
@@ -45,6 +50,8 @@ if any(strcmp('MetaboliteConcentration', table_names))
   units.concentration = c_unit;
   if ~isempty(c_unit)
     c = concentration_unit_in_mM(c_unit, 'table MetaboliteConcentration') * c;
+  else
+    warning('The table MetaboliteConcentration declares no unit; values are read as mM');
   end
 else
   warning('No metabolite concentrations found in file');
@@ -69,6 +76,8 @@ if any(strcmp('Flux', table_names))
   units.flux = v_unit;
   if ~isempty(v_unit)
     v = flux_unit_in_mM_per_s(v_unit, 'table Flux') * v;
+  else
+    warning('The table Flux declares no unit; values are read as mM/s');
   end
 else
   warning('No fluxes found in file');
@@ -79,9 +88,27 @@ keq = [];
 
 if nargout > 3
   if find(strcmp('ReactionGibbsFreeEnergy',sbtab_document_get_table_names(sbtab)))
-    sbtab_dmu = sbtab_to_struct(sbtab_document_get_table(sbtab,'ReactionGibbsFreeEnergy'),'column');
+    dmu_table = sbtab_document_get_table(sbtab,'ReactionGibbsFreeEnergy');
+    sbtab_dmu = sbtab_to_struct(dmu_table,'column');
     ll = label_names(network.actions,sbtab_dmu.Reaction);
-    dmu  = cell_string2num(sbtab_dmu.Value(ll));
+    dmu = nan(length(network.actions),1);
+    dmu(ll~=0) = cell_string2num(sbtab_dmu.Value(ll(ll~=0)));
+    % energy unit: table attribute Unit or column Unit; values are converted to kJ/mol
+    dmu_attributes = sbtab_table_get_attributes(dmu_table);
+    dmu_unit = '';
+    if isfield(dmu_attributes,'Unit'),
+      dmu_unit = dmu_attributes.Unit;
+    elseif isfield(sbtab_dmu,'Unit')
+      col_units = setdiff(unique(sbtab_dmu.Unit(ll(ll~=0))), {''});
+      if length(col_units) > 1, error('Different energy units in table ReactionGibbsFreeEnergy: %s', strjoin(column(col_units)', ', ')); end
+      if length(col_units), dmu_unit = col_units{1}; end
+    end
+    units.dmu = dmu_unit;
+    if ~isempty(dmu_unit)
+      dmu = energy_unit_in_kJ_per_mol(dmu_unit, 'table ReactionGibbsFreeEnergy') * dmu;
+    else
+      warning('The table ReactionGibbsFreeEnergy declares no unit; values are read as kJ/mol');
+    end
   else
     warning('No Reaction Gibbs free energy values found in file');
   end
@@ -92,7 +119,8 @@ if nargout > 4
     keq_table = sbtab_document_get_table(sbtab,'EquilibriumConstant');
     sbtab_keq = sbtab_to_struct(keq_table,'column');
     ll = label_names(network.actions,sbtab_keq.Reaction);
-    keq  = cell_string2num(sbtab_keq.Value(ll));
+    keq = nan(length(network.actions),1);
+    keq(ll~=0) = cell_string2num(sbtab_keq.Value(ll(ll~=0)));
     keq_attributes = sbtab_table_get_attributes(keq_table);
     if ~isfield(keq_attributes,'StandardConcentration')
       error('The table EquilibriumConstant does not declare a standard concentration. Please add the table attribute StandardConcentration=''1M'' or ''1mM'' to its !!SBtab line.');

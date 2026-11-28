@@ -10,6 +10,10 @@ function [kinetics, sbtab_table, other_parameters] = sbtab_to_modular_rate_law(n
 %   error. The values are converted to 1 mM, the standard
 %   concentration used in 'kinetics'.
 %
+% Units: values are converted to mM (KM, KA, KI, concentrations), 1/s (kcat, KV) and Da (molecular masses)
+%   from the units in the column Unit; unknown units give an error; missing units: these units are assumed,
+%   with a warning (since 2026-11-28; before, the column Unit was ignored)
+%
 % Similar functions: 'ms_import_kinetic'
 
 eval(default('options','struct'));
@@ -31,6 +35,7 @@ else
 end
 
 table_attributes = sbtab_table_get_attributes(sbtab_table);
+sbtab_table_check_linear_scale(sbtab_table, 'table of kinetic constants');
 if isfield(table_attributes,'StandardConcentration')
   standard_concentration = table_attributes.StandardConcentration;
 else
@@ -43,6 +48,34 @@ if sbtab_table_has_column(sbtab_table,'Value')
 else
   Value        = cell_string2num(sbtab_table_get_column(sbtab_table,'Mode'));
 end
+% units (column Unit): values are converted to the units used in 'kinetics' (mM, 1/s, Da);
+% unknown units give an error; if the column Unit is missing (or a cell is empty), these units are assumed
+% (with a warning)
+if sbtab_table_has_column(sbtab_table,'Unit')
+  Unit = sbtab_table_get_column(sbtab_table,'Unit');
+else
+  Unit = repmat({''}, size(QuantityType));
+end
+Value = column(Value);
+missing_unit = {};
+for it = 1:length(QuantityType)
+  context = sprintf('kinetic constants, %s', QuantityType{it});
+  switch QuantityType{it}
+    case {'Michaelis constant','inhibitory constant','activation constant','concentration','concentration of enzyme'}
+      if isempty(Unit{it}), missing_unit{end+1} = QuantityType{it};
+      else, Value(it) = concentration_unit_in_mM(Unit{it}, context) * Value(it); end
+    case {'catalytic rate constant geometric mean','substrate catalytic rate constant','product catalytic rate constant'}
+      if isempty(Unit{it}), missing_unit{end+1} = QuantityType{it};
+      else, Value(it) = rate_constant_unit_in_per_s(Unit{it}, context) * Value(it); end
+    case {'molecular mass','protein molecular mass'}
+      if isempty(Unit{it}), missing_unit{end+1} = QuantityType{it};
+      else, Value(it) = mass_unit_in_Da(Unit{it}, context) * Value(it); end
+  end
+end
+if length(missing_unit)
+  warning('Kinetic constants without unit (%s); assuming mM, 1/s, Da', strjoin(unique(missing_unit), ', '));
+end
+
 Compound     = sbtab_table_get_column(sbtab_table,'Compound');
 Reaction     = sbtab_table_get_column(sbtab_table,'Reaction');
 % IDs written with an SBML-style prefix ('3pg_c' -> '_3pg_c', older versions of modular_rate_law_to_sbtab):

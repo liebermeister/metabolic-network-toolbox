@@ -219,6 +219,10 @@ if length(data_file)
   if ~isfield(kinetic_data_table,'Unit')
     error(sprintf('Column "Unit" missing in data file %s',data_file));
   end
+  if isfield(kinetic_data_table,'Scale')
+    bad = setdiff(unique(lower(strtrim(kinetic_data_table.Scale))), {'','lin','linear'});
+    if length(bad), error('Data file %s: logarithmic values (Scale %s) are not supported; please give linear values', data_file, strjoin(column(bad)',', ')); end
+  end
   if length(options.filter_column)
     if isfield(kinetic_data_table,options.filter_column)
       if verbose
@@ -400,6 +404,9 @@ for it = 1:length(data_quantities)
   default_unit            = parameter_prior.Unit{ind};
   if length(options.expected_unit)
     default_unit = options.expected_unit;
+  elseif ~any(strcmp(strrep(default_unit,' ',''), {'mM','mM/s','1/s','kJ/mol','dimensionless','Da'}))
+    % the prior table must use the units of MNT (since 2026-11-28)
+    error('Prior table: unit ''%s'' of "%s" is not one of the units used in MNT (mM, mM/s, 1/s, kJ/mol, dimensionless, Da)', default_unit, quantitytype);
   end
   errstd      = cell_string2num(parameter_prior.DataStd(ind));
   errgeomstd  = cell_string2num(parameter_prior.DataGeometricStd(ind));
@@ -440,29 +447,18 @@ for it = 1:length(data_quantities)
 
   unit_factor = ones(length(ind),1);
   if ~isempty(data_file)
-    %% units: values in other concentration units (M, uM, nM, mol/l, ...) are converted to the
-    %% unit of the prior table (mM); values in other, unknown units are ignored (with a warning)
+    %% units: values are converted to the unit of the prior table (e.g. M, uM -> mM; 1/min -> 1/s;
+    %% J/mol -> kJ/mol; see quantity_unit_factor); units that cannot be converted give an error
+    %% (since 2026-11-28; before, such values were ignored with a warning)
     my_units = column(strrep(kinetic_data_table.Unit(ind), ' ', ''));
-    is_ok = strcmp(my_units, strrep(default_unit, ' ', ''));
-    if strcmp(default_unit, 'mM')
-      for iu = find(~is_ok)'
-        try
-          unit_factor(iu) = concentration_unit_in_mM(my_units{iu});
-          is_ok(iu) = true;
-        catch
-        end
-      end
-      if any(unit_factor ~= 1)
-        display(sprintf('- (kinetic_data_load.m): converting %d "%s" values to mM (units found: %s)', sum(unit_factor ~= 1), quantitytype, strjoin(unique(my_units(unit_factor ~= 1))', ', ')));
-      end
+    file_name = '';
+    if ischar(data_file), file_name = [', file ' data_file]; end
+    for iu = 1:length(ind)
+      unit_factor(iu) = quantity_unit_factor(my_units{iu}, default_unit, sprintf('"%s" value in row %d%s', quantitytype, ind(iu), file_name));
     end
-    if any(~is_ok)
-      file_name = '';
-      if ischar(data_file), file_name = [' in file ' data_file]; end
-      warning('kinetic_data_load:unit', '%d "%s" values%s have units other than %s (%s) and are ignored', sum(~is_ok), quantitytype, file_name, default_unit, strjoin(unique(my_units(~is_ok))', ', '));
+    if any(unit_factor ~= 1)
+      display(sprintf('- (kinetic_data_load.m): converting %d "%s" values to %s (units found: %s)', sum(unit_factor ~= 1), quantitytype, default_unit, strjoin(unique(my_units(unit_factor ~= 1))', ', ')));
     end
-    ind = ind(find(is_ok));
-    unit_factor = unit_factor(find(is_ok));
   end
 
   my_median  = nan * ones(length(ind),1);

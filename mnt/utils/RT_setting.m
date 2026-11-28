@@ -6,7 +6,9 @@ function [value, is_default] = RT_setting(new_value)
 % packages built on MNT) that compute RT * ln(...) or exp(-x/RT)
 %
 %   RT_setting(2.5)        set RT to 2.5 kJ/mol
-%   RT_setting('310.15 K') set RT by a temperature (RT = R * T); also numbers > 100 are read as temperatures in K
+%   RT_setting('310.15 K') set RT by a temperature (RT = R * T); also '37 °C'; '2480 J/mol' and '2.48 kJ/mol' are
+%                          read as RT values; other units give an error; numbers > 100 (without unit) are read
+%                          as temperatures in K
 %   RT_setting([])         back to the default R * 298.15 K
 %   value = RT_setting     current value; is_default = true if no user value is set
 %
@@ -43,12 +45,18 @@ function v = rt_value(x)
 
 constants = ncsp_constants;
 if ischar(x) || isstring(x)
-  x = char(x);
-  number = str2double(regexp(x, '^\s*[-+0-9.eE]+', 'match', 'once'));
-  if ~isempty(regexp(x, 'K\s*$', 'once'))
-    v = constants.R * number;
-  else
-    v = number;
+  x = strtrim(char(x));
+  tok = regexp(x, '^([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*(.*)$', 'tokens', 'once');
+  if isempty(tok), error('RT_setting: cannot read ''%s'' (expected e.g. ''2.48 kJ/mol'' or ''310.15 K'')', x); end
+  number = str2double(tok{1}); unit = strrep(tok{2}, ' ', '');
+  switch unit
+    case '',                                       v = number; % no unit: kJ/mol, or K if > 100 (below)
+    case {'kJ/mol', 'kJ*mol^-1', 'kJmol^-1'},     v = number; return
+    case {'J/mol', 'J*mol^-1', 'Jmol^-1'},        v = number / 1000; return
+    case 'K',                                      v = constants.R * number; return
+    case {'°C', 'C', 'degC', 'celsius'},          v = constants.R * (number + 273.15); return
+    otherwise
+      error('RT_setting: unknown unit ''%s'' in ''%s'' (allowed: kJ/mol, J/mol, K, °C)', tok{2}, x);
   end
 else
   v = double(x);

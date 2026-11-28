@@ -34,6 +34,17 @@ RT_setting('310.15 K');
 assert(abs(RT - 0.0083144626 * 310.15) < 1e-15);
 RT_setting(310.15);
 assert(abs(RT - 0.0083144626 * 310.15) < 1e-15);
+RT_setting('37 °C');
+assert(abs(RT - 0.0083144626 * 310.15) < 1e-12);
+RT_setting('2480 J/mol');
+assert(abs(RT - 2.48) < 1e-12);
+RT_setting('2.48 kJ/mol');
+assert(abs(RT - 2.48) < 1e-12);
+failed = 0; try, RT_setting('2.48 kcal/mol'); catch, failed = 1; end
+assert(failed == 1);
+failed = 0; try, RT_setting('warm'); catch, failed = 1; end
+assert(failed == 1);
+RT_setting(310.15);
 % conversions use the setting
 L = log(1000);
 network2 = network_construct([-1; 1; 1], 1, [], {'A';'B';'C'}, {'R1'});   % A -> B + C: m = 1
