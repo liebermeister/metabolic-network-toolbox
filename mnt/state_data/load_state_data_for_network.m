@@ -180,14 +180,17 @@ if ~isempty(file_options.unit)
   M.Unit = file_options.unit;
 end
 
-% units: concentrations (metabolites, enzymes) are converted to mM and Gibbs free energies to kJ/mol,
-% the units used in MNT; unknown units give an error
+% units: concentrations (metabolites, enzymes) are converted to mM, fluxes to mM/s (since 2026-11-28) and Gibbs
+% free energies to kJ/mol, the units used in MNT; unknown units give an error
 if ~isempty(M.Unit)
   f = 1; unit_out = M.Unit;
   switch quantity_type
     case {'concentration', 'concentration of enzyme'}
       f = concentration_unit_in_mM(M.Unit, sprintf('quantity "%s", table %s', quantity_type, table_name));
       unit_out = 'mM';
+    case 'rate of reaction'
+      f = flux_unit_in_mM_per_s(M.Unit, sprintf('quantity "%s", table %s', quantity_type, table_name));
+      unit_out = 'mM/s';
     case 'Gibbs energy of reaction'
       switch strrep(M.Unit, ' ', '')
         case 'kJ/mol', f = 1;

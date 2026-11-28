@@ -1,4 +1,4 @@
-function [network,c,v,dmu,keq,theta] = sbtab_network_state_load(filename)
+function [network,c,v,dmu,keq,theta,units] = sbtab_network_state_load(filename)
 
 % [network,c,v,dmu,keq,theta] = sbtab_network_state_load(filename)
 %
@@ -14,11 +14,14 @@ function [network,c,v,dmu,keq,theta] = sbtab_network_state_load(filename)
 % table MetaboliteConcentration (if neither is given, mM is assumed). Fluxes are converted to mM/s,
 % from the unit given by the table attribute Unit or the column Unit of the table Flux (e.g. 'uM/min';
 % if neither is given, mM/s is assumed).
+% units (since 2026-11-28): the units declared in the file, before conversion (struct with fields concentration,
+% flux, keq_standard_concentration; '' if not declared), e.g. for callers that require declared units
 % Water is kept in the stoichiometric matrix (unlike in sbtab_to_network, whose default is to
 % remove it), since the state (concentrations, Gibbs free energies, equilibrium constants) refers
 % to the reaction formulas as written in the file.
 
 sbtab = sbtab_get(filename);
+units = struct('concentration', '', 'flux', '', 'keq_standard_concentration', '');
 
 network = sbtab_to_network(sbtab, struct('omit_water',0));
 table_names = sbtab_document_get_table_names(sbtab);
@@ -39,6 +42,7 @@ if any(strcmp('MetaboliteConcentration', table_names))
     if length(units) > 1, error('Different concentration units in table MetaboliteConcentration: %s', strjoin(column(units)', ', ')); end
     if length(units), c_unit = units{1}; end
   end
+  units.concentration = c_unit;
   if ~isempty(c_unit)
     c = concentration_unit_in_mM(c_unit, 'table MetaboliteConcentration') * c;
   end
@@ -62,6 +66,7 @@ if any(strcmp('Flux', table_names))
     if length(units) > 1, error('Different flux units in table Flux: %s', strjoin(column(units)', ', ')); end
     if length(units), v_unit = units{1}; end
   end
+  units.flux = v_unit;
   if ~isempty(v_unit)
     v = flux_unit_in_mM_per_s(v_unit, 'table Flux') * v;
   end
@@ -92,6 +97,7 @@ if nargout > 4
     if ~isfield(keq_attributes,'StandardConcentration')
       error('The table EquilibriumConstant does not declare a standard concentration. Please add the table attribute StandardConcentration=''1M'' or ''1mM'' to its !!SBtab line.');
     end
+    units.keq_standard_concentration = keq_attributes.StandardConcentration;
     keq = standard_concentration_convert(keq, 'Keq', network, keq_attributes.StandardConcentration, '1 mM');
   else
     warning('No equilibrium constant values found in file');

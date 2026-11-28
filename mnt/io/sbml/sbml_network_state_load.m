@@ -1,4 +1,4 @@
-function [network, c, v, dmu, keq, theta] = sbml_network_state_load(filename)
+function [network, c, v, dmu, keq, theta, units] = sbml_network_state_load(filename)
 
 % SBML_NETWORK_STATE_LOAD Load a network and a metabolic state (c, v, dmu, keq) from an SBML file
 %
@@ -24,8 +24,12 @@ function [network, c, v, dmu, keq, theta] = sbml_network_state_load(filename)
 % metabolite_BIGGID, metabolite_CHEBIID, reaction_KEGGID, reaction_BIGGID.
 % Missing values are NaN. Concentrations and equilibrium constants are converted to mM (Keq: standard
 % concentration 1 mM) from the substance unit declared in the file (unit definition of the model's
-% substanceUnits, kind 'mole'); without such a declaration, mM is assumed (with a warning). Fluxes and
-% Gibbs free energies are returned as stored (default: mM/s, kJ/mol).
+% substanceUnits, kind 'mole'); without such a declaration, mM is assumed (with a warning). Fluxes are
+% converted to mM/s with the same substance unit and the model's timeUnits ('second', or a unit definition of
+% kind 'second', e.g. minute or hour; since 2026-11-28, before fluxes were returned as stored); Gibbs free energies
+% are returned as stored (kJ/mol).
+% units (since 2026-11-28): the units declared in the file (struct with fields concentration, flux,
+% keq_standard_concentration; '' if not declared, e.g. for callers that require declared units)
 %
 % If the kinetic laws are only the constant rates 'reference_flux * flux_reference_volume' (files written for networks
 % without kinetics), the network has no field 'kinetics'. Otherwise, the kinetics are read by
@@ -137,7 +141,19 @@ if unit_found && conc_factor ~= 1
   m   = full(sum(N, 1))';
   keq = keq .* conc_factor .^ m;
   display(sprintf('- (sbml_network_state_load.m): converting concentrations and equilibrium constants from the substance unit of the file to mM (factor %g)', conc_factor));
-elseif ~unit_found && (any(isfinite(c)) || any(isfinite(keq)))
+end
+[t_factor, time_found] = sbml_time_factor(s);
+if unit_found && time_found && conc_factor / t_factor ~= 1
+  v = conc_factor / t_factor * v;
+  display(sprintf('- (sbml_network_state_load.m): converting fluxes from the units of the file to mM/s (factor %g)', conc_factor / t_factor));
+end
+units = struct('concentration', '', 'flux', '', 'keq_standard_concentration', '');
+if unit_found
+  units.concentration = sprintf('%g mM', 1 / conc_factor);
+  units.keq_standard_concentration = units.concentration;
+  if time_found, units.flux = sprintf('%g mM/s', t_factor / conc_factor); end
+end
+if ~unit_found && (any(isfinite(c)) || any(isfinite(keq)))
   warning('sbml_network_state_load:units', 'SBML file without substance unit definition: concentrations and equilibrium constants are assumed to be in mM (standard concentration 1 mM)');
 end
 
@@ -219,3 +235,22 @@ if length(u) ~= 1 || length(im) ~= 1 || u(im).exponent ~= 1, return; end
 mult = 1; if isfield(u(im),'multiplier') && ~isempty(u(im).multiplier), mult = double(u(im).multiplier); end
 f = mult * 10^(double(u(im).scale) + 3);   % TranslateSBML returns integer scales
 found = 1;
+
+
+% -------------------------------------------------------------
+
+function [f, found] = sbml_time_factor(s)
+% time unit of the model in seconds (f = 60 for minutes); found = 0 if the model declares no time unit
+
+f = 1; found = 0;
+if ~isfield(s, 'timeUnits') || isempty(s.timeUnits), return; end
+if strcmp(s.timeUnits, 'second'), found = 1; return; end
+if ~isfield(s, 'unitDefinition') || isempty(s.unitDefinition), return; end
+k = find(strcmp({s.unitDefinition.id}, s.timeUnits));
+if isempty(k), return; end
+u = s.unitDefinition(k(1)).unit;
+if numel(u) ~= 1 || ~strcmp(u.kind, 'second') || u.exponent ~= 1
+  error('SBML time unit ''%s'' not supported (expected a unit of kind second with exponent 1)', s.timeUnits);
+end
+mult = 1; if isfield(u, 'multiplier') && ~isempty(u.multiplier), mult = double(u.multiplier); end
+f = mult * 10^double(u.scale); found = 1;   % TranslateSBML returns integer scales

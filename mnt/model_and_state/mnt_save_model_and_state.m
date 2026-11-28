@@ -5,7 +5,8 @@ function mnt_save_model_and_state(model_outfile, network, v, c, keq, networkG, o
 % mnt_save_model_and_state(model_outfile, network, v, c, keq, networkG, options)
 %
 % Counterpart of mnt_load_model_and_state. Writes the files
-%   [model_outfile '.mat']  Matlab file with the variables network, networkG, v, c, keq
+%   [model_outfile '.mat']  Matlab file with the variables network, networkG, v, c, keq, units (declared units:
+%                           mM, mM/s, 1 mM; since 2026-11-28)
 %                           (and further variables given in options.mat_variables, e.g. A, dG0)
 %   [model_outfile '.tsv']  SBtab file (network_to_sbtab: tables Reaction, Compound, Compartment,
 %                           concentrations, fluxes, reaction Gibbs free energies, equilibrium constants),
@@ -78,6 +79,7 @@ if ismember('mat', options.formats)
   S.v        = v;
   S.c        = c;
   S.keq      = keq;
+  S.units    = struct('concentration', 'mM', 'flux', 'mM/s', 'keq_standard_concentration', '1 mM');   % since 2026-11-28
   if ~isempty(fieldnames(identity)), S.identity = identity; end
   save([model_outfile '.mat'], '-struct', 'S');
 end

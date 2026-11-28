@@ -1,6 +1,12 @@
-function [network, v, c, keq, theta, networkG, identity] = mnt_load_model_and_state(model_state_file, filetype)
+function [network, v, c, keq, theta, networkG, identity, units] = mnt_load_model_and_state(model_state_file, filetype)
 
-% [network, v, c, keq, theta, networkG, identity] = mnt_load_model_and_state(model_state_file, filetype)
+% [network, v, c, keq, theta, networkG, identity, units] = mnt_load_model_and_state(model_state_file, filetype)
+%
+% Returned values are in mM (c), mM/s (v) and for the standard concentration 1 mM (keq), converted from the units
+% declared in the file. units (since 2026-11-28): the units declared in the file (struct with fields concentration,
+% flux, keq_standard_concentration; '' if not declared, in which case mM, mM/s and 1 mM are assumed; .mat files:
+% the variable units, written by mnt_save_model_and_state since 2026-11-28, where the values are always in mM,
+% mM/s, 1 mM). Callers can require declared units by checking this output.
 %
 % Load a model (network struct) and its reference state from a .mat, SBtab or SBML file
 %
@@ -49,6 +55,7 @@ end
 networkG = [];
 dmu      = [];
 identity = struct;
+units    = struct('concentration', '', 'flux', '', 'keq_standard_concentration', '');
 
 switch filetype
   case 'matlab'
@@ -59,8 +66,13 @@ switch filetype
     keq      = X.keq;
     if isfield(X,'networkG'), networkG = X.networkG; end
     if isfield(X,'identity'), identity = X.identity; end
+    if isfield(X,'units'),    units = X.units; end
+    if isfield(units,'concentration') && ~isempty(units.concentration) && ~strcmp(units.concentration, 'mM') || ...
+       isfield(units,'flux') && ~isempty(units.flux) && ~strcmp(units.flux, 'mM/s')
+      error('%s: .mat model files must contain values in mM and mM/s (variable units)', model_state_file);
+    end
   case 'sbtab'
-    [network, c, v, dmu, keq] = sbtab_network_state_load(model_state_file);
+    [network, c, v, dmu, keq, ~, units] = sbtab_network_state_load(model_state_file);
     sbtab_doc = sbtab_document_load(model_state_file);
     if any(strcmp('NetworkLayout', sbtab_document_get_table_names(sbtab_doc)))
       networkG = netgraph_layout_from_table(network, sbtab_document_get_table(sbtab_doc, 'NetworkLayout'));
@@ -69,7 +81,7 @@ switch filetype
       identity = mnt_model_identity_clean(rmfield_if(sbtab_doc.attributes, {'Document', 'Date', 'SBtabVersion'}));
     end
   case 'sbml'
-    [network, c, v, dmu, keq] = sbml_network_state_load(model_state_file);
+    [network, c, v, dmu, keq, ~, units] = sbml_network_state_load(model_state_file);
   otherwise
     error('Unknown file type "%s" (allowed: ''matlab'', ''sbtab'', ''sbml'')', filetype);
 end
