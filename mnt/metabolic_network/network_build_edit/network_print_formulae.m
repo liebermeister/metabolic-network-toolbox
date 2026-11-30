@@ -9,6 +9,10 @@
 % actions, metabolites (optional): names to be used in the formulae
 % (column lists of strings)
 %
+% Non-integer stoichiometric coefficients are written with 7 significant digits, without exponent
+% notation (since 2026-11-30; before with 2 decimals, e.g. '0.00' for 0.0042, so that biomass
+% reactions lost precision in SBtab files)
+%
 % See also: network_build_from_sum_formulae
 
 function all_result = network_print_formulae(network,actions,metabolites,all_reversible)
@@ -46,7 +50,7 @@ for i=1:length(actions)
       if coeff == ceil(coeff)
         result = [result sprintf('%d ',coeff) ];
       else
-        result = [result sprintf('%2.2f ',coeff) ];
+        result = [result coefficient_string(coeff) ' '];
       end
     end
     result = [result sprintf('%s', metabolites{dum(j)}) ];
@@ -66,7 +70,7 @@ for i=1:length(actions)
       if coeff == ceil(coeff)
         result = [result sprintf('%d ',coeff) ];
       else
-        result = [result sprintf('%2.2f ',coeff) ];
+        result = [result coefficient_string(coeff) ' '];
       end
     end
     result = [result sprintf('%s', metabolites{dum(j)}) ];
@@ -74,3 +78,10 @@ for i=1:length(actions)
 
   all_result{i,1} = result;
 end
+
+
+function s = coefficient_string(coeff)
+% 7 significant digits, fixed-point notation, trailing zeros removed (e.g. 0.004213, 1.496, 59.81)
+digits = max(0, 6 - floor(log10(abs(coeff))));
+s = sprintf('%.*f', digits, coeff);
+if contains(s, '.'), s = regexprep(regexprep(s, '0+$', ''), '\.$', ''); end

@@ -4,6 +4,7 @@ Version numbers have the form MAJOR.MINOR.PATCH. MAJOR changes when existing cal
 
 ## Not released yet
 
+- Bug fix (2026-11-30): `network_print_formulae` wrote non-integer stoichiometric coefficients with only 2 decimals (e.g. `0.00 dhap_c` for 0.002278 in the iCH360 biomass reaction), so SBtab files written by `network_to_sbtab` (and `mnt_save_model_and_state`) lost precision, and small coefficients became zero. Now 7 significant digits, fixed-point notation. Test `test_formula_precision`.
 - Units foolproof (2026-11-28): missing, unknown or mixed units are no longer accepted silently.
   - New conversion helpers `energy_unit_in_kJ_per_mol` (kJ/mol, J/mol, kcal/mol), `rate_constant_unit_in_per_s` (1/s, 1/min, 1/h), `mass_unit_in_Da` (Da, g/mol, kDa) and the generic `quantity_unit_factor(unit, expected_unit)`; for SBtab tables `sbtab_table_unit_factor(table, expected_unit)` (`sbtab_table_concentration_factor` now calls it) and `sbtab_table_check_linear_scale` (error for logarithmic values, attribute or column `Scale`).
   - `sbtab_network_state_load`: bug fix (same day): a `!Unit` column overwrote the output `units`; empty Unit cells are ignored; Gibbs free energies of reaction are converted to kJ/mol (new field `units.dmu`); reactions missing from the ReactionGibbsFreeEnergy or EquilibriumConstant table give NaN (before: an index error); undeclared units give a warning; logarithmic values give an error.
