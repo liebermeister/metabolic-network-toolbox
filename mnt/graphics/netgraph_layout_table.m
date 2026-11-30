@@ -9,7 +9,9 @@ function layout_table = netgraph_layout_table(networkG)
 % the full model (see mnt_save_model_and_state). Columns: !Element (metabolite or reaction ID, adjusted
 % to SBML syntax as in network_to_sbtab), !Position:x, !Position:y, !IsFixed, !IsInvisible, and (if
 % networkG.graphics_par contains layout_metcolors or layout_actcolors, see netgraph_read_positions;
-% since 2026-11-23) !Color (hex code '#rrggbb', empty for elements without colour).
+% since 2026-11-23) !Color (hex code '#rrggbb', empty for elements without colour). Graphics options of the
+% layout (networkG.graphics_par.layout_graphics_options, e.g. a smaller font size for a large network) are
+% written as the table attribute GraphicsOptions (since 2026-11-30; see netgraph_layout_graphics_options).
 % Only the elements of networkG are listed; metabolites and reactions of the full model that are not
 % listed (e.g. cofactors) are not shown in network graphics.
 %
@@ -55,6 +57,13 @@ if has_colors
   column_values{end+1} = hex;
 end
 
-layout_table = sbtab_table_construct(struct('TableID','NetworkLayout','TableType','Position', ...
-                 'TableName','Network layout for graphics', 'Comment','Elements not listed are not shown'), ...
-                 column_names, column_values);
+attributes = struct('TableID','NetworkLayout','TableType','Position', ...
+                    'TableName','Network layout for graphics', 'Comment','Elements not listed are not shown');
+% graphics options of the layout (attribute GraphicsOptions; since 2026-11-30; see netgraph_layout_graphics_options)
+[~, graphics_options] = netgraph_layout_graphics_options(networkG);
+fn = fieldnames(graphics_options);
+if ~isempty(fn)
+  parts = cellfun(@(f) sprintf('%s=%s', f, strtrim(sprintf('%.6g ', graphics_options.(f)))), fn, 'UniformOutput', false);
+  attributes.GraphicsOptions = strjoin(parts', '; ');
+end
+layout_table = sbtab_table_construct(attributes, column_names, column_values);

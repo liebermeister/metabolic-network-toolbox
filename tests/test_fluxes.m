@@ -144,6 +144,20 @@ failed = 0;
 try, project_fluxes(N, find(network.external), vd, [], [], struct('dmu', [nan; -1; nan; nan; nan]), [nan; -0.5; nan; nan; nan]); catch, failed = 1; end
 assert(failed == 1);                                          % fixed flux against the driving force: error
 
+%% project_fluxes (2026-11-30): cycle pairs - in each pair, at least one flux is zero
+% loop network Nl (R2: B -> C, R3: C -> B), without loop removal: R3 is set to zero (R2 = 0 would require R3 < 0)
+Nl = [-1 0 0 0; 1 -1 1 0; 0 1 -1 -1; 0 0 0 1];
+vc = project_fluxes(Nl, [1 4], [1; 3; 2; 1], 0.1*ones(4,1), ones(4,1), struct('loopless', 0, 'cycle_pairs', [2 3]));
+assert(vc(3) == 0 && max(abs(vc - [5/3; 5/3; 0; 5/3])) < 1e-6);   % least squares: (1 + 3 + 1)/3
+% parallel reactions R2, R3 (network Np below): the reaction with the smaller data value is set to zero
+Np = [-1 0 0 0; 1 -1 -1 0; 0 1 1 -1; 0 0 0 1];
+vc = project_fluxes(Np, [1 4], [1; 0.8; 0.2; 1], 0.1*ones(4,1), ones(4,1), struct('cycle_pairs', [2 3]));
+assert(vc(3) == 0 && abs(vc(2) - vc(1)) < 1e-6 && vc(2) > 0.9);
+vc = project_fluxes(Np, [1 4], [1; 0.2; 0.8; 1], 0.1*ones(4,1), ones(4,1), struct('cycle_pairs', [2 3]));
+assert(vc(2) == 0 && abs(vc(3) - vc(1)) < 1e-6 && vc(3) > 0.9);
+vc = project_fluxes(Np, [1 4], [1; 0.2; 0.8; 1], 0.1*ones(4,1), ones(4,1));
+assert(vc(2) > 0.1 && vc(3) > 0.1);                          % without the option, both fluxes are used
+
 %% project_fluxes (2026-11-22): small unknown fluxes are set to zero and the projection is repeated
 % A(ext) -R1-> B, two parallel reactions B -> C (R2 with data, R3 unknown), C -R4-> D(ext)
 Np = [-1 0 0 0; 1 -1 -1 0; 0 1 1 -1; 0 0 0 1];

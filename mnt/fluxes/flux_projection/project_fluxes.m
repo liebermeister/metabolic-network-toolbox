@@ -23,6 +23,16 @@ function [v_projected, ind_non_orthogonal, v_projected_std] = project_fluxes(N, 
 %                         the fluxes of all reactions involving external metabolites (and fixed fluxes) are kept,
 %                         and the sum of absolute internal fluxes is minimized under the same flux signs
 %                         (CycleFreeFlux, Desouki et al. 2015); the result contains no thermodynamically infeasible loops
+% pars.cycle_pairs:       (n x 2 matrix of reaction indices, default [], since 2026-11-30; method 'euclidean')
+%                         pairs of reactions that form a cycle (e.g. a kinase and a phosphatase, PFK and FBP, or two
+%                         isoenzymes with different cofactors): in each pair, at least one of the two fluxes must be
+%                         zero. Decision for each pair separately (1 + 2n + 1 projections instead of 2^n): (1) projection
+%                         without these constraints; pairs in which one flux is already zero keep this zero; (2) for
+%                         each remaining pair, two projections, with the first or the second flux set to zero (all
+%                         other pairs unconstrained); the zero with the smaller objective (weighted sum of squared
+%                         deviations from the data) is chosen (if only one is feasible, that one); (3) final projection
+%                         with all chosen zeros. If the final projection is infeasible (the separate decisions do not
+%                         fit together), an error is raised. pars.verbose: the decisions are printed.
 % Driving forces (since 2026-11-22): fluxes never run against known driving forces. Known forces are given by
 % pars.dmu (reaction Gibbs free energies, vector, nan: unknown; sign(v) = -sign(dmu)) or are inferred from
 % pars.keq (equilibrium constants, nan: unknown) together with metabolite concentrations pars.c_data (nan: unknown)
@@ -80,7 +90,7 @@ if size(v_mean,2)>1
 end
 
 default_pars = struct('method','euclidean','ind_ignore',[],'remove_eba_cycles',0,'verbose',0,'vmax',inf, ...
-                      'loopless', 1, 'unknown_flux_zero_tolerance', 1e-4, ...
+                      'loopless', 1, 'unknown_flux_zero_tolerance', 1e-4, 'cycle_pairs', [], ...
                       'keq', [], 'c_data', [], 'c_min', [], 'c_max', [], 'dmu', []);
 pars         = join_struct(default_pars,pars);
 
@@ -227,6 +237,15 @@ switch pars.method
       end
     end
 
+    % cycle pairs: at least one flux of each pair is zero (added 2026-11-30; see pars.cycle_pairs above)
+    if ~isempty(pars.cycle_pairs)
+      [lb, ub] = project_fluxes_cycle_pairs(pars.cycle_pairs, v_projected, dum, M, m, A, b, Aeq, beq, lb, ub, opt, pars.verbose);
+      [v_projected,dum,exitflag] = qp_solve(M,m,A,b,Aeq,beq,lb,ub,[],opt);
+      if exitflag <= 0
+        error('project_fluxes: no feasible flux distribution with the zero fluxes chosen for the cycle pairs (the separate decisions for the pairs do not fit together)');
+      end
+    end
+
     Kernel_of_Aeq = null(Aeq); % Kern(Aeq);
     P = Kernel_of_Aeq * Kernel_of_Aeq'; % Projector on Kern(Aeq);
     v_projected_std = 1./sqrt(diag(P'*M*P));
@@ -291,6 +310,45 @@ if norm(v_projected(ind_finite)-v_mean(ind_finite)) / norm(v_mean(ind_finite)) >
   %%  [v_mean(ind_finite) v_projected(ind_finite)]
   %figure(1000); plot(v_mean(ind_finite),v_projected(ind_finite),'.');
   %xlabel('Given flux'); ylabel('Projected flux'); title('Flux change in project\_fluxes.m')
+end
+
+
+% -------------------------------------------------------------------------------------------
+
+function [lb, ub] = project_fluxes_cycle_pairs(pairs, v0, f0, M, m, A, b, Aeq, beq, lb, ub, opt, verbose)
+
+% For each cycle pair (row of pairs: two reaction indices), choose which flux is set to zero (bounds lb = ub = 0).
+% v0, f0: projection without the pair constraints and its objective value. Decision for each pair separately,
+% by comparing the projections with one of the two fluxes set to zero (other pairs unconstrained).
+
+tol = 1e-8 * max(abs(v0));
+if verbose, display(sprintf('  Cycle pairs: %d pairs, at least one flux of each pair set to zero', size(pairs,1))); end
+for it = 1:size(pairs,1)
+  ind = pairs(it,:);
+  is_zero = abs(v0(ind)) <= tol;
+  if any(is_zero)
+    % already one zero in the unconstrained projection: keep it
+    k = ind(find(is_zero,1));
+    if verbose, display(sprintf('    pair %d (reactions %d, %d): flux of reaction %d already zero', it, ind(1), ind(2), k)); end
+  else
+    f = inf(1,2);
+    for j = 1:2
+      lb2 = lb; ub2 = ub; lb2(ind(j)) = 0; ub2(ind(j)) = 0;
+      try
+        [~, fval, exitflag] = qp_solve(M,m,A,b,Aeq,beq,lb2,ub2,[],opt);
+        if exitflag > 0, f(j) = fval; end
+      catch err
+      end
+    end
+    if all(isinf(f))
+      error(sprintf('project_fluxes: cycle pair %d (reactions %d, %d): no feasible projection with either flux set to zero', it, ind(1), ind(2)));
+    end
+    [~, j] = min(f);
+    k = ind(j);
+    if verbose, display(sprintf('    pair %d (reactions %d, %d): reaction %d set to zero (objective increase %g / %g; unconstrained %g)', ...
+                                it, ind(1), ind(2), k, f(1) - f0, f(2) - f0, f0)); end
+  end
+  lb(k) = 0; ub(k) = 0;
 end
 
 

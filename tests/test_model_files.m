@@ -83,6 +83,23 @@ assert(contains(t, 'Model=''test-model''') && contains(t, 'Document=''Model'''))
 assert(isempty(fieldnames(id0)));
 rmdir(outdir, 's');
 
+%% graphics options of a layout (2026-11-30): netgraph_layout_graphics_options, SBtab attribute GraphicsOptions
+networkG = netgraph_make_layout_network(network, {'S6'}, sbtab_table_construct(struct('TableID','Position','TableType','Position'), ...
+             {'Element','Position:x','Position:y'}, {{'S1';'S2';'S3';'S4';'S5';'E1';'E2';'E3';'E4';'E5'}, (1:10)', (11:20)'}));
+networkG = netgraph_layout_graphics_options(networkG, struct('FontSize', 4, 'metcurves_size', [0.035 0.0175], 'shade_long_lines', 0.2));
+assert(networkG.graphics_par.FontSize == 4);                                  % used by netgraph_draw as default
+outdir = tempname; mkdir(outdir);
+mnt_save_model_and_state(fullfile(outdir, 'Model'), network, v, c, keq, networkG, struct('formats', {{'tsv'}}));
+assert(contains(fileread(fullfile(outdir, 'Model.tsv')), 'GraphicsOptions='));
+[~, ~, ~, ~, ~, G_tsv] = mnt_load_model_and_state(fullfile(outdir, 'Model.tsv'));
+assert(G_tsv.graphics_par.FontSize == 4 && isequal(G_tsv.graphics_par.metcurves_size, [0.035 0.0175]));
+assert(G_tsv.graphics_par.shade_long_lines == 0.2);
+[~, o] = netgraph_layout_graphics_options(G_tsv);
+assert(isequal(sort(fieldnames(o)), sort({'FontSize'; 'metcurves_size'; 'shade_long_lines'})));
+o = netgraph_layout_graphics_options('FontSize=6; metcurves_size=0.05 0.02');
+assert(o.FontSize == 6 && isequal(o.metcurves_size, [0.05 0.02]));
+rmdir(outdir, 's');
+
 %% cobra_to_network: exchange reactions by prefix, external metabolites by compartment, biomass from objective
 model.mets     = {'a[e]'; 'a[c]'; 'b-L[c]'; 'c[c]'};
 model.rxns     = {'EX_a'; 'Ta'; 'R1'; 'BIOMASS'};
